@@ -52,7 +52,7 @@ const APRENDER = {
     ["Andar no altar", "Devagar, com calma e sem correr. Quem serve no altar ajuda o povo a rezar."]
   ]
 };
-const ABAS_APRENDER = [["objetos", "Objetos"], ["missa", "Partes da missa"], ["funcoes", "Funções"], ["cores", "Cores e gestos"], ["quiz", "Quiz"]];
+const ABAS_APRENDER = [["checklist", "Checklist"], ["objetos", "Objetos"], ["missa", "Partes da missa"], ["funcoes", "Funções"], ["cores", "Cores e gestos"], ["quiz", "Quiz"]];
 let secaoAprender = "objetos", Q = null;
 const embaralha = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 function opcoes(certa, todas) { return embaralha([certa, ...embaralha(todas.filter(x => x !== certa)).slice(0, 3)]); }
@@ -68,6 +68,7 @@ function montarQuiz() {
 function vAprender() {
   const A = APRENDER;
   let corpo = "";
+  if (secaoAprender === "checklist") corpo = `<p class="nota">O que cada função confere na sacristia antes da missa. Na sua escala, toque em “Checklist” para ir marcando.</p>${vChecklistAprender()}`;
   if (secaoAprender === "objetos") corpo = `<section class="cartao" style="padding-block:4px">${A.objetos.map(([n, d, dica]) => `<div class="verbete"><b>${esc(n)}</b><span class="meta">${esc(d)}</span>${dica ? `<span class="nota">💡 ${esc(dica)}</span>` : ""}</div>`).join("")}</section>`;
   if (secaoAprender === "missa") corpo = A.partes.map(([t, itens, servidor], k) => `<section class="cartao"><span class="rotulo">${k + 1}. ${esc(t)}</span>${itens.map((x, i) => `<div class="parte"><span class="n">${i + 1}</span><span>${esc(x)}</span></div>`).join("")}<span class="parte servidor" style="display:block;border:0">${IC.cruz.replace("<svg", '<svg style="width:14px;height:14px;vertical-align:-2px"')} ${esc(servidor)}</span></section>`).join("");
   if (secaoAprender === "funcoes") corpo = `<section class="cartao" style="padding-block:4px">${A.funcoes.map(([n, d]) => `<div class="verbete"><b>${esc(n)}</b><span class="meta">${esc(d)}</span></div>`).join("")}</section>`;
@@ -94,6 +95,7 @@ function vAprender() {
   return `<div class="vista"><div class="cab"><h2>Aprender</h2></div>
     <p class="meta">Para servir bem ao altar: o nome de cada coisa, o que acontece em cada parte da missa e o que cada função faz.</p>
     <div class="chips rola" role="group" aria-label="Assunto">${ABAS_APRENDER.map(([k, l]) => `<button class="chip" type="button" data-ap="${k}" aria-pressed="${secaoAprender === k}">${l}</button>`).join("")}</div>
+    ${S.admin ? "" : cartaoMeuCaminho()}
     ${corpo}</div>`;
 }
 function ligarAprender(root) {

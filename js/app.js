@@ -66,7 +66,7 @@ const VERSOS = [
 ];
 
 /* ---------- Constantes ---------- */
-const VERSAO = "4 de dezembro de 2026 (2)";
+const VERSAO = "4 de dezembro de 2026 (3)";
 const FUNCOES = ["Cerimoniário", "Credência"];
 // Missas mais solenes: dois cerimoniários, turíbulo, naveta, credência, sineteiro e acólito
 const FUNCOES_SOLENE = ["Cerimoniário 1", "Cerimoniário 2", "Turíbulo", "Naveta", "Credência", "Sineteiro", "Acólito"];
@@ -136,7 +136,7 @@ function versoDoDia(off = 0) { const d = new Date(); d.setDate(d.getDate() + off
 const S = {
   tab: "inicio", modo: "exemplo", loja: null, coord: false, admin: false, previa: false, pronto: false, animar: true,
   dl: null, assets: null, sync: null,
-  escala: [], membros: [], contrib: {}, situacao: [], avisos: [], fotos: [], videos: [], reunioes: [], config: { valorMensal: 5 }, grupo: null, trocaPendente: null,
+  escala: [], membros: [], contrib: {}, situacao: [], avisos: [], fotos: [], videos: [], reunioes: [], eventos: [], config: { valorMensal: 5 }, grupo: null, trocaPendente: null,
   eu: "", local: "todos", vistaEscala: "lista", filtro: "proximas", mesCal: hoje().slice(0, 7), diaSel: hoje(),
   busca: "", filtroTipo: "Todos", mes: hoje().slice(0, 7), filtroCaixa: "todos", versoOff: 0, pixOpcao: null
 };
@@ -390,6 +390,8 @@ function ligarComum(root) {
   $$("[data-vaga]", root).forEach(b => b.onclick = () => { const [id, i] = b.dataset.vaga.split(":"); escolherServidor(S.escala.find(x => x.id === id), Number(i)); });
   $$("[data-ir]", root).forEach(b => b.onclick = () => { const [tab, ...resto] = b.dataset.ir.split("|"); const extra = {}; resto.forEach(p => { const [k, v] = p.split("="); extra[k] = v; }); irPara(tab, extra); });
   $$("[data-membro]", root).forEach(b => b.onclick = () => detalheMembro(membroPorId(b.dataset.membro)));
+  $$("[data-evento]", root).forEach(b => b.onclick = () => verEvento(S.eventos.find(x => x.id === b.dataset.evento)));
+  $$("[data-ck-missa]", root).forEach(b => b.onclick = () => { const [id, i] = b.dataset.ckMissa.split(":"); abrirChecklist(S.escala.find(x => x.id === id), Number(i)); });
   $$("[data-chamada]", root).forEach(b => b.onclick = () => fazerChamada(S.escala.find(x => x.id === b.dataset.chamada)));
   $$("[data-troca]", root).forEach(b => b.onclick = () => { const [id, i] = b.dataset.troca.split(":"); pedirTroca(S.escala.find(x => x.id === id), Number(i)); });
 }
@@ -404,7 +406,7 @@ function cartaoMissa(e, opc = {}) {
     const marca = S.admin && f.nome && PRES[pres[i]] ? `<span class="pilula ${PRES[pres[i]][0]}">${PRES[pres[i]][1]}</span>` : eu ? '<span class="pilula voce">Você</span>' : "";
     const corpo = `${av}<span><span class="fn">${esc(f.funcao)}</span><span class="quem ${f.nome ? "" : "falta"}">${f.nome ? esc(f.nome) : S.admin ? "Escolher quem serve" : "A definir"}</span></span>${marca}`;
     if (podeEditar()) return `<li><button type="button" class="funcao ${eu ? "eu" : ""}" data-vaga="${e.id}:${i}" aria-label="${esc(f.funcao)}: ${esc(f.nome || "escolher quem serve")}">${corpo}</button></li>`;
-    const troca = eu && !acabou && !S.admin ? `<button class="btn sm leve" type="button" data-troca="${e.id}:${i}" style="margin-left:auto">Não posso ir</button>` : "";
+    const troca = eu && !acabou && !S.admin ? `<span class="acoes-f"><button class="btn sm leve" type="button" data-ck-missa="${e.id}:${i}">Checklist</button><button class="btn sm leve" type="button" data-troca="${e.id}:${i}">Não posso ir</button></span>` : "";
     return `<li class="funcao ${eu ? "eu" : ""}">${corpo}${troca}</li>`;
   }).join("");
   const temGente = (e.funcoes || []).some(f => f.nome), chamadaFeita = temGente && (e.funcoes || []).every((f, i) => !f.nome || pres[i]);
@@ -568,6 +570,7 @@ VISTAS.inicio = () => {
         doDia.length ? doDia.map(e => cartaoMissa(e)).join("") : `<div class="vazio"><b>Nenhuma missa na escala hoje</b>${prox.length ? "A próxima é " + esc(rotuloDia(prox[0].data).toLowerCase()) + " às " + esc(H(prox[0].hora)) + "." : podeEditar() ? "Use “Gerar mês” na aba Escala." : "Assim que a coordenação publicar, ela aparece aqui."}</div>`}
       <button class="btn bloco" type="button" data-ir="escala|filtro=proximas|vistaEscala=lista">Ver a escala completa</button>
     </section>
+    ${cartaoEventos()}
     ${santinho()}
     ${!S.admin ? cartaoMinhaContrib() : ""}
     ${faixaInstalar()}
@@ -871,7 +874,10 @@ VISTAS.escala = () => {
   const nIncomp = S.admin ? proximas().filter(incompleta).length : 0, nCham = S.admin ? semChamada().length : 0;
   const corpo = S.vistaEscala === "calendario" ? calendario()
     : `<div class="lista">${!S.pronto ? '<div class="vazio"><b>Carregando…</b></div>' : lista.length ? grupoPorDia(lista) : `<div class="vazio"><b>Nada por aqui</b>${S.filtro === "anteriores" ? "Ainda não há celebrações anteriores registradas." : S.filtro === "minhas" ? "Você não está em nenhuma escala próxima." : S.filtro === "incompletas" ? "Todas as próximas missas já têm servidores. 🙌" : podeEditar() ? "Crie a primeira missa com “Nova” ou “Gerar mês”." : "A coordenação ainda não publicou a escala."}</div>`}</div>`;
+  const segEsc = `<div class="seg" role="group" aria-label="Seção" style="align-self:flex-start"><button type="button" data-sece="missas" aria-pressed="${S.secaoEscala !== "agenda"}">Missas</button><button type="button" data-sece="agenda" aria-pressed="${S.secaoEscala === "agenda"}">Agenda do grupo</button></div>`;
+  if (S.secaoEscala === "agenda") return `<div class="vista">${segEsc}<div class="cab"><h2>Agenda</h2></div>${vAgenda()}</div>`;
   return `<div class="vista">
+    ${segEsc}
     <div class="cab"><h2>Escala</h2>${podeEditar() ? `<div class="cab-acoes"><button class="btn sm" type="button" id="gerar">${IC.gerar} Gerar mês</button><button class="btn sm primario" type="button" id="nova">${IC.mais} Nova</button></div>` : ""}</div>
     ${podeEditar() && nIncomp ? `<button class="btn ouro" type="button" id="auto">${IC.auto} Preencher a escala automaticamente</button>` : ""}
     <div class="cab" style="align-items:center"><div class="seg" role="group" aria-label="Modo de ver"><button type="button" data-vista="lista" aria-pressed="${S.vistaEscala === "lista"}">Lista</button><button type="button" data-vista="calendario" aria-pressed="${S.vistaEscala === "calendario"}">Calendário</button></div>
@@ -881,6 +887,8 @@ VISTAS.escala = () => {
     ${corpo}</div>`;
 };
 LIGAR.escala = root => {
+  $$("[data-sece]", root).forEach(b => b.onclick = () => { S.secaoEscala = b.dataset.sece; S.animar = true; render(); });
+  if (S.secaoEscala === "agenda") return ligarAgenda(root);
   const n = $("#nova", root); if (n) n.onclick = () => formEscala();
   const g = $("#gerar", root); if (g) g.onclick = gerarMes;
   const au = $("#auto", root); if (au) au.onclick = preencherAuto;
@@ -1155,9 +1163,10 @@ function gerarMes() {
 }
 
 /* ---------- MEMBROS ---------- */
-const segMembros = () => `<div class="seg" role="group" aria-label="Seção" style="align-self:flex-start"><button type="button" data-secm="membros" aria-pressed="${S.secaoMembros !== "reunioes"}">Membros</button><button type="button" data-secm="reunioes" aria-pressed="${S.secaoMembros === "reunioes"}">Reuniões</button></div>`;
+const segMembros = () => `<div class="seg" role="group" aria-label="Seção" style="align-self:flex-start"><button type="button" data-secm="membros" aria-pressed="${!["reunioes", "relatorio"].includes(S.secaoMembros)}">Membros</button><button type="button" data-secm="reunioes" aria-pressed="${S.secaoMembros === "reunioes"}">Reuniões</button><button type="button" data-secm="relatorio" aria-pressed="${S.secaoMembros === "relatorio"}">Relatório</button></div>`;
 VISTAS.membros = () => {
   if (S.secaoMembros === "reunioes") return vReunioes();
+  if (S.secaoMembros === "relatorio") return vRelatorio();
   const q = norm(S.busca), mesAtual = hoje().slice(5, 7);
   let lista = S.membros.filter(m => S.filtroTipo === "Todos" ? m.ativo !== false : S.filtroTipo === "Inativos" ? m.ativo === false : S.filtroTipo === "Aniversariantes" ? m.ativo !== false && m.nascimento && m.nascimento.slice(5, 7) === mesAtual : m.tipo === S.filtroTipo && m.ativo !== false);
   if (q) lista = S.membros.filter(m => norm([m.nome, m.comunidade, m.responsavel, m.disponibilidade].join(" ")).includes(q));
@@ -1182,6 +1191,7 @@ VISTAS.membros = () => {
 LIGAR.membros = root => {
   $$("[data-secm]", root).forEach(b => b.onclick = () => { S.secaoMembros = b.dataset.secm; S.animar = true; render(); });
   if (S.secaoMembros === "reunioes") return ligarReunioes(root);
+  if (S.secaoMembros === "relatorio") return ligarRelatorio(root);
   $("#novoM", root).onclick = () => formMembro();
   $("#csv", root).onclick = exportarCSV;
   const b = $("#busca", root);
@@ -1211,11 +1221,13 @@ function detalheMembro(m) {
       ${telR ? `<a class="btn sm" target="_blank" rel="noopener" href="${linkWhats(anivHoje ? parabens : "", telR)}">${IC.whats} Responsável</a>` : ""}
       ${(telR || telM) && !exemplo() ? `<a class="btn sm" href="tel:+${telR || telM}">${IC.telefone} Ligar</a>` : ""}
     </div>
+    ${blocoCaminho(m)}
     <div><span class="rotulo">Contribuição ${y} · ${ano.pagos}/12</span><div class="meses" style="margin-top:8px">${ano.meses.map((p, i) => `<span class="mes ${p ? "pago" : i <= new Date().getMonth() ? "aberto" : "futuro"}">${MESES[i].slice(0, 1)}</span>`).join("")}</div></div>
     ${prox.length ? `<div><span class="rotulo">Próximas escalas</span><div class="nota" style="margin-top:6px;display:flex;flex-direction:column;gap:4px">${prox.slice(0, 4).map(e => `<span>${esc(dataCurta(e.data))} ${esc(H(e.hora))} · ${esc((e.funcoes.find(f => f.membroId === m.id) || {}).funcao || "")} · ${esc(e.celebracao || "")}</span>`).join("")}</div></div>` : ""}
     <dl class="ficha">${row("Nome", esc(m.nome))}${row("Nascimento", esc(nasc))}${row("Comunidade", esc(m.comunidade))}${row("Telefone", esc(foneBonito(m.telefone)))}${row("Responsável", esc(m.responsavel ? m.responsavel + (m.parentesco ? ` (${m.parentesco})` : "") : ""))}${row("Tel. responsável", esc(foneBonito(m.telResponsavel)))}${row("Endereço", esc(m.endereco))}${row("Entrou em", esc(m.entrada ? parse(m.entrada).toLocaleDateString("pt-BR") : ""))}${row("Disponibilidade", esc(m.disponibilidade))}${row("Observações", esc(m.obs).replace(/\n/g, "<br>"))}</dl>
     <div class="dois"><button class="btn primario" type="button" id="edM">${IC.editar} Editar</button><button class="btn perigo" type="button" id="delM">Excluir</button></div><div id="cfM"></div></div>`, body => {
     if (anivHoje) setTimeout(confete, 250);
+    const pr = body.querySelector("[data-promover]"); if (pr) pr.onclick = () => promover(pr.dataset.promover);
     body.querySelector("#edM").onclick = () => formMembro(m);
     body.querySelector("#delM").onclick = () => confirmarEm(body.querySelector("#cfM"), `Excluir ${m.nome}? Prefira marcar como inativo.`, "Excluir", async () => {
       const copia = semId(m), sit = S.situacao.find(x => x.id === m.id);
@@ -1263,6 +1275,13 @@ async function exportarCSV() {
   const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const csv = "\ufeff" + [cols.map(c => q(c[1])).join(";"), ...S.membros.map(m => cols.map(([k]) => q(k === "ativo" ? (m.ativo === false ? "Não" : "Sim") : (k === "nascimento" || k === "entrada") ? br(m[k]) : m[k])).join(";"))].join("\r\n");
   baixar("membros-acolitos-coroinhas.csv", csv, "text/csv;charset=utf-8");
+}
+
+// O resumo público guarda o nível de cada um, para o "Meu caminho" do servidor
+async function acertarTipos() {
+  if (!podeEditar()) return;
+  const ops = S.membros.map(m => { const s = S.situacao.find(x => x.id === m.id); return s && s.tipo !== (m.tipo || "Coroinha") ? { op: "set", col: "situacao", id: m.id, doc: { ...semId(s), tipo: m.tipo || "Coroinha" } } : null; }).filter(Boolean);
+  if (ops.length) { try { await S.loja.lote(ops); } catch (e) {} }
 }
 
 /* ---------- Reuniões (por enquanto só a coordenação vê) ---------- */
@@ -1348,7 +1367,7 @@ async function atualizarSituacao(id, override = {}, membro) {
   const m = membro || membroPorId(id); if (!m) return;
   const meses = {};
   for (const c of Object.values({ ...S.contrib, ...override })) if (c && c.membroId === id && c.mes) meses[c.mes] = { pago: !!c.pago, valor: Number(c.valor) || 0 };
-  try { await S.loja.set("situacao", id, { nome: m.nome, ativo: m.ativo !== false, meses }); } catch (e) {}
+  try { await S.loja.set("situacao", id, { nome: m.nome, ativo: m.ativo !== false, tipo: m.tipo || "Coroinha", meses }); } catch (e) {}
 }
 async function marcarMes(id, mes, pago, extra = {}) {
   const k = mes + "_" + id, antes = S.contrib[k] ? { ...S.contrib[k] } : null;
@@ -1750,6 +1769,10 @@ function semearExemplo() {
     re1: { tema: "Preparação para o Natal", data: addDays(h, 5), hora: "15:00", local: "Matriz", pauta: linhas("Oração inicial", "Escala das missas de Natal e Ano-Novo", "Ensaio da missa solene", "Túnicas e cuidados com a sacristia", "Avisos e oração final"), ata: "", _t: t },
     re2: { tema: "Reunião de novembro", data: addDays(h, -9), hora: "15:00", local: "Matriz", pauta: linhas("Oração inicial", "Balanço do mês", "Novos coroinhas"), ata: "Decidido fazer ensaio antes das missas solenes.", presenca: Object.fromEntries(ids.slice(0, 19).map((id, i) => [id, i % 6 === 0 ? "f" : i % 9 === 0 ? "j" : "p"])), _t: t }
   };
+  cols.eventos = {
+    ev1: { titulo: "Retiro dos coroinhas", tipo: "Retiro", data: addDays(h, 12), hora: "08:00", local: "Casa paroquial", descricao: "Levar Bíblia, caderno e lanche. Volta às 17h.", _t: t },
+    ev2: { titulo: "Ensaio da missa solene", tipo: "Ensaio", data: addDays(h, 3), hora: "16:00", local: "Matriz", descricao: "Turíbulo, naveta, sineteiro e cerimoniários.", _t: t }
+  };
   cols.avisos = {}; const _semAvisos = {
     av1: { titulo: "Ensaio para as missas do Natal", texto: "Sábado, às 15h, na Matriz. Todos os escalados para o Natal devem vir. Tragam a túnica para conferir o tamanho.", criado: h, ate: addDays(h, 10), fixado: true, _t: t },
     av2: { titulo: "Túnicas lavadas", texto: "As túnicas foram lavadas e estão no armário da sacristia. Devolva sempre dobrada no cabide.", criado: addDays(h, -2), ate: addDays(h, 5), fixado: false, _t: t }
@@ -1767,7 +1790,7 @@ function semearExemplo() {
     }
     cols.situacao[id] = { nome: cols.membros[id].nome, ativo: cols.membros[id].ativo, meses, _t: t };
   });
-  cols.config.geral = { valorMensal: 5, inicioEscala: h, exemplo: true, versao: 4, pix: { tipo: "Aleatória", chave: "00000000-0000-0000-0000-000000000000", nome: "Exemplo Paroquia", cidade: "Sabará" }, _t: t };
+  cols.config.geral = { valorMensal: 5, inicioEscala: h, exemplo: true, versao: 5, pix: { tipo: "Aleatória", chave: "00000000-0000-0000-0000-000000000000", nome: "Exemplo Paroquia", cidade: "Sabará" }, _t: t };
   return { v: 1, t, cols };
 }
 
@@ -1776,15 +1799,16 @@ let desligar = [];
 function conectarListas() {
   desligar.forEach(f => { try { typeof f === "function" && f(); } catch (e) {} }); desligar = [];
   const L = S.loja; if (!L) return;
-  let prontos = 0; const meta = 6 + (S.admin ? 3 : 0);
+  let prontos = 0; const meta = 7 + (S.admin ? 3 : 0);
   const ouvir = (col, fn) => desligar.push(L.on(col, docs => { if (docs) fn(docs); if (++prontos >= meta) S.pronto = true; agendarRender(); if (col === "escala") { lembretes(); setTimeout(abrirTrocaPendente, 300); } }));
   ouvir("escala", d => S.escala = d);
   ouvir("avisos", d => S.avisos = d);
   ouvir("fotos", d => S.fotos = d.sort((a, b) => (b.data || "").localeCompare(a.data || "")));
+  ouvir("eventos", d => S.eventos = d);
   ouvir("videos", d => S.videos = d.sort((a, b) => (b.data || "").localeCompare(a.data || "")));
   ouvir("situacao", d => S.situacao = d);
   ouvir("config", d => { const g = d.find(x => x.id === "geral"); S.config = { valorMensal: 5, ...(g ? semId(g) : {}) }; const gr = d.find(x => x.id === "grupo"); S.grupo = gr ? semId(gr) : null; });
-  if (S.admin) { ouvir("reunioes", d => S.reunioes = d); ouvir("membros", d => S.membros = d); ouvir("contribuicoes", d => { S.contrib = {}; d.forEach(c => S.contrib[c.id] = c); }); }
+  if (S.admin) { ouvir("reunioes", d => S.reunioes = d); ouvir("membros", d => { S.membros = d; clearTimeout(S._tipos); S._tipos = setTimeout(acertarTipos, 3000); }); ouvir("contribuicoes", d => { S.contrib = {}; d.forEach(c => S.contrib[c.id] = c); }); }
   else { S.membros = []; S.contrib = {}; }
   setTimeout(() => { if (!S.pronto) { S.pronto = true; render(); } }, 8000);
 }
@@ -1804,7 +1828,7 @@ async function iniciarLoja() {
     S.modo = "exemplo"; S.coord = true;
     // o exemplo acompanha a data de hoje: depois de uma semana ele é refeito
     const velho = Dados.ler("sa_dados_exemplo"), semeado = velho && velho.cols && velho.cols.config && velho.cols.config.geral && velho.cols.config.geral.inicioEscala;
-    if (semeado && (semeado < addDays(hoje(), -7) || velho.cols.config.geral.versao !== 4)) Dados.gravar("sa_dados_exemplo", null);
+    if (semeado && (semeado < addDays(hoje(), -7) || velho.cols.config.geral.versao !== 5)) Dados.gravar("sa_dados_exemplo", null);
     S.loja = Dados.lojaLocal("sa_dados_exemplo", semearExemplo);
   }
   S.admin = S.coord;

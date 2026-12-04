@@ -165,8 +165,9 @@ const Dados = (() => {
     for (const [id, e] of Object.entries(cols.escala || {})) if (e && !e._del)
       out.cols.escala[id] = { data: e.data, hora: e.hora, celebracao: e.celebracao, comunidade: e.comunidade, obs: e.obs || "",
         funcoes: (e.funcoes || []).map(f => ({ funcao: f.funcao, ...(f.nome ? { nome: f.nome } : {}) })) };
-    for (const [id, s] of Object.entries(cols.situacao || {})) if (s && !s._del && s.ativo !== false) out.cols.situacao[id] = { nome: s.nome, ativo: true, meses: s.meses || {} };
-    out.cols.avisos = {}; out.cols.fotos = {}; out.cols.videos = {};
+    for (const [id, s] of Object.entries(cols.situacao || {})) if (s && !s._del && s.ativo !== false) out.cols.situacao[id] = { nome: s.nome, ativo: true, tipo: s.tipo || "Coroinha", meses: s.meses || {} };
+    out.cols.avisos = {}; out.cols.fotos = {}; out.cols.videos = {}; out.cols.eventos = {};
+    for (const [id, v] of Object.entries(cols.eventos || {})) if (v && !v._del) out.cols.eventos[id] = { titulo: v.titulo, tipo: v.tipo || "", data: v.data, hora: v.hora || "", local: v.local || "", descricao: v.descricao || "" };
     for (const [id, v] of Object.entries(cols.videos || {})) if (v && !v._del) out.cols.videos[id] = { titulo: v.titulo, url: v.url, data: v.data };
     for (const [id, a] of Object.entries(cols.avisos || {})) if (a && !a._del) out.cols.avisos[id] = { titulo: a.titulo, texto: a.texto || "", criado: a.criado, ate: a.ate || "", fixado: !!a.fixado };
     for (const [id, f] of Object.entries(cols.fotos || {})) if (f && !f._del) out.cols.fotos[id] = { arquivo: f.arquivo, legenda: f.legenda || "", data: f.data };

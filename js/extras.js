@@ -1,0 +1,198 @@
+/* Relatório do mês, caminho do servidor, agenda do grupo e checklist da sacristia.
+   Usa o estado e os utilitários de app.js (carregado depois, mas só chamado após o início). */
+
+/* ---------- Caminho do servidor ---------- */
+const METAS_PADRAO = {
+  "Acólito": { missas: 20, presenca: 85, reunioes: 3 },
+  "Cerimoniário": { missas: 40, presenca: 90, reunioes: 6 }
+};
+const metas = () => ({ ...METAS_PADRAO, ...(S.config.metas || {}) });
+const proximoNivel = tipo => tipo === "Cerimoniário" ? null : tipo === "Acólito" ? "Cerimoniário" : "Acólito";
+// missas servidas: as que já passaram com a pessoa escalada e sem falta marcada
+function servidas(teste) {
+  let n = 0;
+  S.escala.forEach(e => { if (!terminou(e)) return; (e.funcoes || []).forEach((f, i) => { const v = (e.presenca || {})[i]; if (teste(f) && v !== "f" && v !== "j") n++; }); });
+  return n;
+}
+function caminhoDe(m) {
+  const alvo = proximoNivel(m.tipo); if (!alvo) return { alvo: null, itens: [], pronto: false };
+  const mt = metas()[alvo], pm = presencaDe(m.id), total = pm.p + pm.f, pct = total ? Math.round(pm.p / total * 100) : null;
+  const itens = [
+    ["Missas servidas", servidas(f => f.membroId === m.id), mt.missas, ""],
+    ["Presença nas missas", pct ?? 0, mt.presenca, "%", pct == null],
+    ["Reuniões", presencaReunioes(m.id).p, mt.reunioes, ""]
+  ].map(([rotulo, atual, meta, un, semDado]) => ({ rotulo, atual, meta, un, ok: !semDado && atual >= meta, semDado }));
+  return { alvo, itens, pronto: itens.every(x => x.ok) };
+}
+function barra(atual, meta, un = "") {
+  const p = Math.min(100, meta ? Math.round(atual / meta * 100) : 0);
+  return `<div class="trilha"><i style="width:${p}%" class="${p >= 100 ? "cheia" : ""}"></i></div><span class="nota num">${atual}${un} de ${meta}${un}</span>`;
+}
+function blocoCaminho(m) {
+  const c = caminhoDe(m);
+  if (!c.alvo) return `<div class="caminho"><span class="rotulo">Caminho do servidor</span><p class="meta">${esc(primeiroNome(m.nome))} já é Cerimoniário, o último degrau. 🙌</p></div>`;
+  return `<div class="caminho"><div class="cab"><span class="rotulo">Caminho até ${esc(c.alvo)}</span>${c.pronto ? '<span class="pilula ok">Pronto para subir</span>' : ""}</div>
+    ${c.itens.map(x => `<div class="degrau"><span class="meta">${esc(x.rotulo)}${x.semDado ? " · sem chamada ainda" : ""}</span>${barra(x.atual, x.meta, x.un)}</div>`).join("")}
+    ${c.pronto && podeEditar() ? `<button class="btn ouro" type="button" data-promover="${m.id}">Promover a ${esc(c.alvo)}</button>` : ""}</div>`;
+}
+async function promover(id) {
+  const m = membroPorId(id), alvo = m && proximoNivel(m.tipo); if (!alvo) return;
+  if (await gravar("membros", id, { ...semId(m), tipo: alvo })) { fecharFolha(); confete(); toast(`${primeiroNome(m.nome)} agora é ${alvo}!`, { rotulo: "Desfazer", fn: () => gravar("membros", id, semId(m)) }); }
+}
+// Versão do servidor: só o que a escala pública mostra (missas pelo nome) e o quiz deste aparelho
+function cartaoMeuCaminho() {
+  if (!S.eu) return "";
+  const sit = S.situacao.find(x => norm(x.nome) === norm(S.eu)), tipo = (sit && sit.tipo) || "Coroinha", alvo = proximoNivel(tipo);
+  const n = servidas(f => f.nome && norm(f.nome) === norm(S.eu)), quiz = Number(ls("quiz_recorde") || 0);
+  const proxima = proximas().find(e => (e.funcoes || []).some(souEu));
+  return `<section class="cartao caminho-eu" aria-label="Meu caminho"><div class="cab"><span class="rotulo">Meu caminho · ${esc(tipo)}</span>${alvo ? `<span class="nota">próximo: ${esc(alvo)}</span>` : ""}</div>
+    <div class="degraus">${["Coroinha", "Acólito", "Cerimoniário"].map((t, i, a) => `<span class="nivel ${t === tipo ? "atual" : a.indexOf(tipo) > i ? "feito" : ""}">${esc(t)}</span>`).join('<span class="liga"></span>')}</div>
+    ${alvo ? `<div class="degrau"><span class="meta">Missas servidas</span>${barra(n, metas()[alvo].missas)}</div><div class="degrau"><span class="meta">Quiz do Aprender</span>${barra(quiz, 10)}</div>
+      <p class="nota">Presença e reuniões também contam. A coordenação acompanha e avisa quando você estiver pronto para subir.</p>` : '<p class="meta">Você chegou ao último degrau. Ajude os mais novos! 🙌</p>'}
+    ${proxima ? "" : '<p class="nota">Ainda não há escala sua marcada.</p>'}</section>`;
+}
+function mudarMetas() {
+  const mt = metas();
+  const linha = alvo => `<fieldset><legend>Para virar ${alvo}</legend><div class="dois">
+    <label class="campo">Missas servidas<input type="number" min="0" id="mt_${alvo}_missas" value="${mt[alvo].missas}"></label>
+    <label class="campo">Presença mínima (%)<input type="number" min="0" max="100" id="mt_${alvo}_presenca" value="${mt[alvo].presenca}"></label></div>
+    <label class="campo">Reuniões com presença<input type="number" min="0" id="mt_${alvo}_reunioes" value="${mt[alvo].reunioes}"></label></fieldset>`;
+  abrirFolha("Metas do caminho", `<form class="form" id="fmt"><p class="meta">O app mostra quem já cumpriu as metas para subir de nível. Quem decide é sempre a coordenação.</p>${linha("Acólito")}${linha("Cerimoniário")}<button class="btn primario" type="submit">Salvar metas</button></form>`, c => {
+    c.querySelector("#fmt").onsubmit = async ev => {
+      ev.preventDefault();
+      const novo = {}; for (const a of ["Acólito", "Cerimoniário"]) novo[a] = Object.fromEntries(["missas", "presenca", "reunioes"].map(k => [k, Number(c.querySelector(`#mt_${a}_${k}`).value) || 0]));
+      if (await gravar("config", "geral", { ...S.config, metas: novo })) { fecharFolha(); toast("Metas salvas."); }
+    };
+  });
+}
+
+/* ---------- Relatório do mês ---------- */
+function vRelatorio() {
+  const mes = S.mesRel || hoje().slice(0, 7), [y, mm] = mes.split("-").map(Number);
+  const doMes = S.escala.filter(e => e.data.slice(0, 7) === mes), feitas = doMes.filter(terminou);
+  const vagas = doMes.reduce((s, e) => s + (e.funcoes || []).length, 0), cheias = doMes.reduce((s, e) => s + (e.funcoes || []).filter(f => f.nome).length, 0);
+  const pres = { p: 0, f: 0, j: 0 }, porPessoa = {};
+  feitas.forEach(e => (e.funcoes || []).forEach((f, i) => {
+    if (!f.membroId) return; const v = (e.presenca || {})[i];
+    const r = porPessoa[f.membroId] = porPessoa[f.membroId] || { s: 0, f: 0 };
+    if (v === "f") r.f++; else if (v !== "j") r.s++;
+    if (pres[v] != null) pres[v]++;
+  }));
+  const chamadas = feitas.filter(e => Object.keys(e.presenca || {}).length).length;
+  const pctPres = pres.p + pres.f ? Math.round(pres.p / (pres.p + pres.f) * 100) : null;
+  const ranking = Object.entries(porPessoa).map(([id, r]) => ({ m: membroPorId(id), ...r })).filter(x => x.m);
+  const top = [...ranking].sort((a, b) => b.s - a.s).slice(0, 5), faltas = ranking.filter(x => x.f).sort((a, b) => b.f - a.f).slice(0, 5);
+  const ativos = S.membros.filter(m => m.ativo !== false), naoServiram = ativos.filter(m => !porPessoa[m.id]);
+  const reus = S.reunioes.filter(r => r.data.slice(0, 7) === mes);
+  const reusCh = reus.filter(r => Object.keys(r.presenca || {}).length);
+  const reuPres = reusCh.length ? Math.round(reusCh.reduce((s, r) => s + Object.values(r.presenca).filter(v => v === "p").length, 0) / reusCh.length) : null;
+  let arrec = 0, pago = 0, np = 0;
+  ativos.forEach(m => { const c = S.contrib[mes + "_" + m.id], v = c ? Number(c.valor) : valorMensal(); arrec += v; if (c && c.pago) { pago += v; np++; } });
+  const prontos = ativos.map(m => ({ m, c: caminhoDe(m) })).filter(x => x.c.pronto);
+  const aniv = ativos.filter(m => m.nascimento && Number(m.nascimento.slice(5, 7)) === mm);
+  const opMes = Array.from({ length: 12 }, (_, i) => { const d = new Date(new Date().getFullYear(), new Date().getMonth() - 9 + i, 1); return ymd(d).slice(0, 7); }).reverse();
+  const num = (v, l, cor) => `<div class="numero"><b style="${cor ? "color:" + cor : ""}">${v}</b><span>${l}</span></div>`;
+  const lista = (arr, fn) => arr.length ? `<div class="pend-lista">${arr.map(fn).join("")}</div>` : '<p class="nota" style="margin-top:6px">Ninguém por aqui.</p>';
+  const pessoa = (m, txt) => `<button type="button" class="pend-item" data-membro="${m.id}"><span class="avatar p ${classeTipo(m.tipo)}">${esc(iniciais(m.nome))}</span><span class="txt"><b>${esc(m.nome)}</b><span class="meta">${txt}</span></span></button>`;
+  S._resumoMes = `📊 *Resumo de ${MESES_L[mm - 1]} de ${y}*\nAcólitos e Coroinhas São Tarcísio\n\n⛪ ${doMes.length} celebrações · ${cheias} de ${vagas} vagas preenchidas\n✅ Presença nas missas: ${pctPres == null ? "sem chamada" : pctPres + "%"}\n📋 Reuniões: ${reus.length}${reuPres != null ? " · média de " + reuPres + " presentes" : ""}\n💰 Caixa: ${brl(pago)} de ${brl(arrec)} · ${np} de ${ativos.length} em dia${top.length ? `\n\n🏅 Quem mais serviu:\n${top.slice(0, 3).map((x, i) => `${i + 1}. ${x.m.nome} (${x.s})`).join("\n")}` : ""}${aniv.length ? `\n\n🎂 Aniversariantes: ${aniv.map(m => primeiroNome(m.nome) + " (" + m.nascimento.slice(8) + ")").join(", ")}` : ""}\n\nDeus abençoe o nosso serviço! 🙏`;
+  return `<div class="vista">
+    ${segMembros()}
+    <div class="cab"><h2>Relatório</h2><button class="btn sm primario" type="button" id="mandaRel">${IC.whats} Mandar resumo</button></div>
+    <div class="chips rola" role="group" aria-label="Mês">${opMes.map(k => `<button class="chip" type="button" data-mesrel="${k}" aria-pressed="${k === mes}">${MESES[Number(k.slice(5)) - 1]} ${k.slice(2, 4)}</button>`).join("")}</div>
+    <section class="cartao destaque-rel"><span class="rotulo">${cap(MESES_L[mm - 1])} de ${y}</span>
+      <div class="numeros" style="margin-top:10px">${num(doMes.length, "celebrações")}${num(vagas ? Math.round(cheias / vagas * 100) + "%" : "–", "vagas cheias")}${num(pctPres == null ? "–" : pctPres + "%", "presença", "var(--ok)")}${num(np + "/" + ativos.length, "caixa em dia")}</div>
+      <p class="nota" style="margin-top:10px">${feitas.length} celebrações já aconteceram · chamada feita em ${chamadas} · ${reus.length} ${reus.length === 1 ? "reunião" : "reuniões"}${reuPres != null ? ` com média de ${reuPres} presentes` : ""} · ${brl(pago)} de ${brl(arrec)} recebidos.</p></section>
+    <section class="cartao"><span class="rotulo">🏅 Quem mais serviu</span>${lista(top, x => pessoa(x.m, `${x.s} ${x.s === 1 ? "missa" : "missas"}`))}</section>
+    <section class="cartao"><span class="rotulo">Faltas sem justificar</span>${lista(faltas, x => pessoa(x.m, `${x.f} ${x.f === 1 ? "falta" : "faltas"}`))}</section>
+    <section class="cartao"><span class="rotulo">Prontos para subir de nível</span>${lista(prontos, x => pessoa(x.m, `${esc(x.m.tipo)} → ${esc(x.c.alvo)}`))}<button class="btn leve sm" type="button" id="metas" style="margin-top:6px">Mudar as metas do caminho</button></section>
+    <section class="cartao"><span class="rotulo">Ativos que não serviram no mês · ${naoServiram.length}</span>${lista(naoServiram.slice(0, 12), m => pessoa(m, esc(m.disponibilidade ? m.disponibilidade.split("·")[0].trim() : "sem disponibilidade cadastrada")))}${naoServiram.length > 12 ? `<p class="nota">E mais ${naoServiram.length - 12}.</p>` : ""}</section></div>`;
+}
+function ligarRelatorio(root) {
+  $$("[data-mesrel]", root).forEach(b => b.onclick = () => { S.mesRel = b.dataset.mesrel; render(); });
+  $("#mandaRel", root).onclick = () => partilhar(S._resumoMes);
+  $("#metas", root).onclick = mudarMetas;
+}
+
+/* ---------- Agenda do grupo ---------- */
+const TIPOS_EVENTO = ["Encontro", "Formação", "Ensaio", "Retiro", "Festa", "Outro"];
+const eventosProximos = () => S.eventos.filter(ev => ev.data >= hoje()).sort((a, b) => (a.data + (a.hora || "")).localeCompare(b.data + (b.hora || "")));
+const cartaoEvento = ev => { const d = parse(ev.data); return `<button type="button" class="evento" data-evento="${ev.id}"><span class="ev-data"><b>${d.getDate()}</b><small>${MESES[d.getMonth()]}</small></span>
+  <span class="txt"><b>${esc(ev.titulo)}</b><span class="meta">${esc(DIAS_C[d.getDay()])}${ev.hora ? " · " + esc(H(ev.hora)) : ""}${ev.local ? " · " + esc(ev.local) : ""}</span></span><span class="pilula acolito">${esc(ev.tipo || "Encontro")}</span></button>`; };
+function cartaoEventos() {
+  const lista = eventosProximos().slice(0, 3);
+  if (!lista.length) return "";
+  return `<section class="cartao" aria-label="Agenda do grupo"><div class="cab"><span class="rotulo">Agenda do grupo</span><button class="btn leve sm" type="button" data-ir="escala|secaoEscala=agenda">Ver tudo</button></div><div class="lista" style="gap:6px;margin-top:8px">${lista.map(cartaoEvento).join("")}</div></section>`;
+}
+function vAgenda() {
+  const prox = eventosProximos(), antes = S.eventos.filter(ev => ev.data < hoje()).sort((a, b) => b.data.localeCompare(a.data)).slice(0, 10);
+  return `<section class="lista" aria-label="Agenda do grupo">
+    <div class="cab"><span class="rotulo">Próximos encontros, formações e ensaios</span>${podeEditar() ? `<button class="btn sm primario" type="button" id="novoEv">${IC.mais} Evento</button>` : ""}</div>
+    ${prox.length ? prox.map(cartaoEvento).join("") : `<div class="vazio"><b>Nada na agenda</b>${podeEditar() ? "Toque em “Evento” para marcar encontros, retiros e ensaios." : "Quando a coordenação marcar um encontro, ele aparece aqui."}</div>`}
+    ${antes.length ? `<span class="rotulo" style="margin-top:10px">Já aconteceram</span>${antes.map(cartaoEvento).join("")}` : ""}</section>`;
+}
+function ligarAgenda(root) {
+  const n = $("#novoEv", root); if (n) n.onclick = () => formEvento();
+}
+function verEvento(ev) {
+  if (!ev) return;
+  const fake = { id: ev.id, data: ev.data, hora: ev.hora || "15:00", celebracao: ev.titulo, comunidade: MATRIZ, obs: ev.descricao || "", funcoes: [] };
+  abrirFolha(ev.titulo, `<div class="form"><div class="chips"><span class="pilula acolito">${esc(ev.tipo || "Encontro")}</span></div>
+    <p class="meta">${esc(cap(dataLonga(ev.data)))}${ev.hora ? " às " + esc(H(ev.hora)) : ""}${ev.local ? " · " + esc(ev.local) : ""}</p>
+    ${ev.descricao ? `<p style="white-space:pre-wrap">${esc(ev.descricao)}</p>` : ""}
+    <a class="btn primario" href="${linkGoogle(fake).replace(/&location=[^&]*/, "&location=" + encodeURIComponent((ev.local || "Matriz") + ", Sabará - MG"))}" target="_blank" rel="noopener">${IC.agenda} Pôr na agenda do celular</a>
+    <a class="btn" target="_blank" rel="noopener" href="${linkWhats(`📅 *${ev.titulo}*\n${cap(dataLonga(ev.data))}${ev.hora ? " às " + H(ev.hora) : ""}${ev.local ? " · " + ev.local : ""}${ev.descricao ? "\n\n" + ev.descricao : ""}\n\nAcólitos e Coroinhas São Tarcísio 🙏`)}">${IC.whats} Mandar no WhatsApp</a>
+    ${podeEditar() ? `<div class="dois"><button class="btn" type="button" id="edEv">${IC.editar} Editar</button><button class="btn perigo" type="button" id="delEv">Excluir</button></div>` : ""}</div>`, c => {
+    const ed = c.querySelector("#edEv"); if (ed) ed.onclick = () => formEvento(ev);
+    const de = c.querySelector("#delEv"); if (de) de.onclick = async () => { const copia = semId(ev); if (await apagar("eventos", ev.id)) { fecharFolha(); toast("Evento excluído.", { rotulo: "Desfazer", fn: () => gravar("eventos", ev.id, copia) }); } };
+  });
+}
+function formEvento(ev) {
+  const v = ev || { data: addDays(hoje(), 7), hora: "15:00", local: "Matriz", tipo: "Encontro" };
+  abrirFolha(ev ? "Editar evento" : "Novo evento", `<form class="form" id="fev">
+    <div class="chips" id="tiposEv">${TIPOS_EVENTO.map(t => `<button type="button" class="chip" data-tev="${t}" aria-pressed="${t === v.tipo}">${t}</button>`).join("")}</div>
+    <label class="campo">Título<input type="text" id="ev_tit" value="${esc(v.titulo || "")}" placeholder="Ex.: Retiro dos coroinhas"></label>
+    <div class="dois"><label class="campo">Data${campoData("ev_data", v.data)}</label><label class="campo">Horário<input type="time" id="ev_hora" value="${esc(v.hora || "")}"></label></div>
+    <label class="campo">Local<input type="text" id="ev_local" value="${esc(v.local || "")}"></label>
+    <label class="campo">Detalhes<textarea id="ev_desc" placeholder="O que levar, quem deve ir…">${esc(v.descricao || "")}</textarea></label>
+    <button class="btn primario" type="submit">Salvar evento</button></form>`, c => {
+    let tipo = v.tipo;
+    $$("[data-tev]", c).forEach(b => b.onclick = () => { tipo = b.dataset.tev; $$("[data-tev]", c).forEach(x => x.setAttribute("aria-pressed", x === b)); });
+    c.querySelector("#fev").onsubmit = async e => {
+      e.preventDefault();
+      const titulo = c.querySelector("#ev_tit").value.trim(), data = iso(c.querySelector("#ev_data").value);
+      if (!titulo) { toast("Dê um título ao evento."); return; } if (!data) { toast("Data inválida. Use dia/mês/ano."); return; }
+      const doc = { titulo, data, tipo, hora: c.querySelector("#ev_hora").value, local: c.querySelector("#ev_local").value.trim(), descricao: c.querySelector("#ev_desc").value.trim() };
+      if (await gravar("eventos", ev ? ev.id : S.loja.novoId(), doc)) { fecharFolha(); vibrar(12); toast(ev ? "Evento atualizado." : "Evento na agenda."); }
+    };
+  });
+}
+
+/* ---------- Checklist da sacristia ---------- */
+const CHECKLIST = {
+  "Credência": ["Cálice, patena e pala", "Purificatório e corporal", "Âmbula com hóstias suficientes", "Galhetas com vinho e água", "Lavabo com água e manustérgio", "Credência limpa e organizada"],
+  "Cerimoniário": ["Missal marcado nas orações do dia", "Lecionário aberto na leitura certa", "Combinar com o padre o que muda na missa", "Conferir se todos os servidores chegaram", "Túnicas limpas e bem vestidas"],
+  "Turíbulo": ["Carvão aceso a tempo", "Turíbulo limpo, sem cinza velha", "Isqueiro ou fósforo", "Lugar seguro para apoiar o turíbulo"],
+  "Naveta": ["Naveta com incenso suficiente", "Colherzinha dentro da naveta", "Combinar com o turíbulo a hora de entrar"],
+  "Sineteiro": ["Sineta no lugar, perto do altar", "Lembrar: toca pouco antes da consagração e nas elevações"],
+  "Acólito": ["Velas do altar acesas", "Ajudar a credência na preparação das oferendas", "Conferir o ambão e o microfone"]
+};
+const listaChecklist = funcao => CHECKLIST[/^Cerimoni/.test(funcao) ? "Cerimoniário" : funcao] || CHECKLIST["Credência"];
+function abrirChecklist(e, idx) {
+  const f = e.funcoes[idx], itens = listaChecklist(f.funcao), chave = "check_" + e.id + "_" + idx;
+  let feito = []; try { feito = JSON.parse(ls(chave) || "[]"); } catch (er) {}
+  const desenha = c => {
+    c.innerHTML = `<div class="form"><p class="meta">${esc(f.funcao)} · ${esc(cap(dataLonga(e.data)))} às ${esc(H(e.hora))}. Chegue 30 minutos antes e confira:</p>
+      <div class="checklist">${itens.map((x, i) => `<button type="button" class="item-check ${feito.includes(i) ? "ok" : ""}" data-ck="${i}"><span class="caixa-ck">${feito.includes(i) ? IC.check : ""}</span>${esc(x)}</button>`).join("")}</div>
+      <div class="quiz-barra"><i style="width:${Math.round(feito.length / itens.length * 100)}%"></i></div>
+      <p class="nota">${feito.length === itens.length ? "Tudo pronto. Bom serviço! 🙏" : `${feito.length} de ${itens.length} conferidos.`}</p></div>`;
+    $$("[data-ck]", c).forEach(b => b.onclick = () => {
+      const i = Number(b.dataset.ck); feito = feito.includes(i) ? feito.filter(x => x !== i) : [...feito, i];
+      lsSet(chave, JSON.stringify(feito)); vibrar(6); desenha(c);
+      if (feito.length === itens.length) confete();
+    });
+  };
+  abrirFolha("Checklist da sacristia", "", desenha);
+}
+function vChecklistAprender() {
+  return Object.entries(CHECKLIST).map(([fn, itens]) => `<section class="cartao"><span class="rotulo">${esc(fn)}</span>${itens.map(x => `<div class="parte" style="grid-template-columns:22px 1fr"><span style="color:var(--talha)">✓</span><span>${esc(x)}</span></div>`).join("")}</section>`).join("");
+}

@@ -156,6 +156,15 @@ main{padding-block:22px calc(96px + env(safe-area-inset-bottom,0px))}
 .saudacao{display:flex;flex-direction:column;gap:2px}
 .saudacao h2{font-family:var(--f-verso);font-weight:600;font-size:30px;line-height:1.1;letter-spacing:.005em}
 .saudacao .meta{font-size:14px}
+.saudacao::after{content:"";display:block;width:120px;height:10px;margin-top:8px;background:
+  linear-gradient(90deg,transparent,var(--talha-viva) 30%,var(--talha-viva) 70%,transparent) center/100% 1.5px no-repeat,
+  linear-gradient(45deg,transparent 40%,var(--talha-viva) 40% 60%,transparent 60%) center/9px 9px no-repeat}
+.cartao{transition:transform .18s ease,box-shadow .18s ease,border-color .18s}
+@media (hover:hover){button.cartao:hover,a.cartao:hover{transform:translateY(-2px);box-shadow:0 1px 2px rgba(20,32,58,.06),0 18px 34px -16px rgba(20,32,58,.3)}}
+nav.abas button[aria-current="page"]{background:var(--manto-claro)}
+.rotulo{display:inline-flex;align-items:center;gap:8px}
+.rotulo::before{content:"";width:6px;height:6px;transform:rotate(45deg);background:var(--talha-viva);flex:none}
+.santinho .rotulo::before{background:#f0d389}
 .liturgia{display:grid;grid-template-columns:30px 1fr;gap:14px;align-items:stretch;padding:14px 16px 14px 14px}
 .estola{position:relative;border-radius:8px 8px 4px 4px;background:var(--lit,#2f7d4f);min-height:72px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),inset -6px 0 10px -6px rgba(0,0,0,.25)}
 .estola.branco{box-shadow:inset 0 0 0 1.5px #c9a14a,inset -6px 0 10px -6px rgba(0,0,0,.12)}
@@ -355,6 +364,33 @@ span.mes{cursor:default;display:grid;place-items:center}
 .quiz-barra i{display:block;height:100%;background:linear-gradient(90deg,#e9c46a,#b8862a);transition:width .3s}
 .placar{font-family:var(--f-verso);font-size:56px;font-weight:700;line-height:1;color:var(--talha);text-align:center}
 
+/* ---------- Caminho, agenda, checklist ---------- */
+.trilha{height:8px;border-radius:99px;background:var(--pedra);overflow:hidden;margin:4px 0 2px}
+.trilha i{display:block;height:100%;border-radius:99px;background:var(--manto);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.trilha i.cheia{background:linear-gradient(90deg,#e9c46a,#b8862a)}
+.caminho{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:var(--cal);border:1px solid var(--linha)}
+.degrau{display:flex;flex-direction:column}
+.degraus{display:flex;align-items:center;gap:6px;margin:10px 0 12px}
+.nivel{font-size:11.5px;font-weight:800;padding:5px 10px;border-radius:999px;background:var(--pedra);color:var(--tinta-2);white-space:nowrap}
+.nivel.feito{background:var(--ok-claro);color:var(--ok)}
+.nivel.atual{background:linear-gradient(180deg,#e9c46a,#c99a33);color:#2a1d04;box-shadow:0 4px 12px -4px rgba(184,134,42,.6)}
+.liga{flex:1;height:2px;background:var(--linha);min-width:8px}
+.caminho-eu{background:linear-gradient(160deg,var(--talha-clara),var(--papel) 60%)}
+.evento{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:16px;border:1px solid var(--linha);background:var(--papel);text-align:left;cursor:pointer;font:inherit;color:inherit}
+.evento:hover{border-color:var(--manto)}
+.evento .txt{flex:1;min-width:0}.evento .txt b{display:block}
+.ev-data{width:48px;flex:none;text-align:center;border-radius:12px;background:var(--manto);color:var(--sobre-acao);padding:5px 0}
+.ev-data b{display:block;font-family:var(--f-verso);font-size:24px;line-height:1}
+.ev-data small{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.checklist{display:flex;flex-direction:column;gap:8px}
+.item-check{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;border:1.5px solid var(--linha);background:var(--papel);text-align:left;cursor:pointer;font:inherit;font-weight:600;color:var(--tinta)}
+.item-check.ok{border-color:var(--ok);background:var(--ok-claro);color:var(--ok)}
+.caixa-ck{width:24px;height:24px;flex:none;border-radius:8px;border:2px solid var(--linha);display:grid;place-items:center}
+.item-check.ok .caixa-ck{border-color:var(--ok);background:var(--ok);color:#fff}
+.caixa-ck svg{width:16px;height:16px}
+.acoes-f{margin-left:auto;display:flex;gap:2px;flex-wrap:wrap;justify-content:flex-end}
+.destaque-rel{background:linear-gradient(160deg,var(--manto-claro),var(--papel) 65%)}
+
 /* ---------- Avisos ---------- */
 .faixa{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:var(--manto-claro);color:var(--tinta);font-size:13.5px;border:1px solid color-mix(in srgb,var(--manto) 25%,transparent)}
 .faixa svg{width:20px;height:20px;flex:none;color:var(--manto);margin-top:1px}
@@ -450,6 +486,7 @@ canvas#confete{position:fixed;inset:0;pointer-events:none;z-index:80}
 <script src="js/liturgia.js"></script>
 <script src="js/dados.js"></script>
 <script src="js/aprender.js"></script>
+<script src="js/extras.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
