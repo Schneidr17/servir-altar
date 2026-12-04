@@ -66,6 +66,7 @@ const VERSOS = [
 ];
 
 /* ---------- Constantes ---------- */
+const VERSAO = "4 de dezembro de 2026";
 const FUNCOES = ["Cerimoniário", "Credência"];
 // Missas mais solenes: dois cerimoniários, turíbulo, naveta, credência, sineteiro e acólito
 const FUNCOES_SOLENE = ["Cerimoniário 1", "Cerimoniário 2", "Turíbulo", "Naveta", "Credência", "Sineteiro", "Acólito"];
@@ -1475,7 +1476,7 @@ VISTAS.ajustes = () => {
       ${S.modo !== "grupo" ? item(IC.baixar, "Cópia de segurança", "Baixa todos os dados num arquivo, para guardar.", `<button class="btn sm" type="button" id="aBackup" ${S.previa ? "disabled" : ""}>Baixar</button>`) : ""}
     </section>` : ""}
     <section class="cartao grupo-ajustes" aria-label="Sobre">
-      ${item(IC.cruz, "Servir ao Altar", "Acólitos e Coroinhas São Tarcísio · Paróquia Nossa Senhora da Conceição, Sabará-MG.", "")}
+      ${item(IC.cruz, "Servir ao Altar", "Versão " + VERSAO + " · Acólitos e Coroinhas São Tarcísio · Paróquia Nossa Senhora da Conceição, Sabará-MG.", "")}
       ${item(IC.relogio, "Horários da Matriz", "Todas as celebrações fixas da semana.", `<button class="btn sm" type="button" id="aHor">Ver</button>`)}
     </section></div>`;
 };
@@ -1714,7 +1715,13 @@ async function iniciar() {
   }
   await iniciarLoja();
   if (!ls("visto")) { lsSet("visto", "1"); setTimeout(boasVindas, 700); }
-  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    // sempre procura a versão nova do app; quando ela chega, recarrega uma vez
+    const tinha = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { r.update().catch(() => {}); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") r.update().catch(() => {}); }); }).catch(() => {});
+    let recarregou = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (tinha && !recarregou) { recarregou = true; location.reload(); } });
+  }
 }
 function boasVindas() {
   abrirFolha("Bem-vindo!", `<div class="form">
