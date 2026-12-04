@@ -131,16 +131,32 @@ const Dados = (() => {
     const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(limparCodigo(codigo)), "PBKDF2", false, ["deriveKey"]);
     return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
   }
-  async function cifrar(texto, codigo) {
-    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), it = 310000;
-    const k = await derivar(codigo, salt, it);
-    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, new TextEncoder().encode(texto)));
+  const chaves = new Map(); // a derivação é lenta de propósito: guarda a chave de cada sal já usado
+  async function chaveDe(codigo, salt, it) {
+    const k = limparCodigo(codigo) + "|" + b64(salt) + "|" + it;
+    if (!chaves.has(k)) chaves.set(k, await derivar(codigo, salt, it));
+    return chaves.get(k);
+  }
+  async function cifrarBytes(bytes, codigo, salt) {
+    salt = salt || crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12)), it = 310000, k = await chaveDe(codigo, salt, it);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, bytes));
     return { v: 1, alg: "PBKDF2-SHA256+AES-256-GCM", it, salt: b64(salt), iv: b64(iv), ct: b64(ct), t: Date.now() };
   }
-  async function decifrar(env, codigo) {
-    const k = await derivar(codigo, unb64(env.salt), env.it || 310000);
-    try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(env.iv) }, k, unb64(env.ct))); }
+  async function decifrarBytes(env, codigo) {
+    const k = await chaveDe(codigo, unb64(env.salt), env.it || 310000);
+    try { return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(env.iv) }, k, unb64(env.ct))); }
     catch (e) { throw { code: "codigo", message: "Código do grupo incorreto. Confira com a coordenação." }; }
+  }
+  const cifrar = (texto, codigo) => cifrarBytes(new TextEncoder().encode(texto), codigo);
+  const decifrar = async (env, codigo) => new TextDecoder().decode(await decifrarBytes(env, codigo));
+  // As fotos usam um sal fixo por código, para a chave ser derivada uma vez só
+  const SAL_FOTOS = new TextEncoder().encode("servir-altar-fotos");
+  async function baixarFoto(arquivo, codigo) {
+    const urls = [`https://raw.githubusercontent.com/${GH.dono}/${GH.repoApp}/main/${arquivo}`, arquivo];
+    if (GH.api !== "https://api.github.com") urls.unshift(`${GH.api}/raw/${GH.repoApp}/${arquivo}`);
+    for (const u of urls) { try { const r = await fetch(u); if (r.ok) return new Blob([await decifrarBytes(await r.json(), codigo)], { type: "image/jpeg" }); } catch (e) { if (e && e.code === "codigo") throw e; } }
+    throw { code: "foto", message: "Não foi possível abrir a foto." };
   }
 
   // Parte que os servidores podem ver: escala (sem ligação com o cadastro), situação das contribuições e Pix
@@ -150,8 +166,11 @@ const Dados = (() => {
       out.cols.escala[id] = { data: e.data, hora: e.hora, celebracao: e.celebracao, comunidade: e.comunidade, obs: e.obs || "",
         funcoes: (e.funcoes || []).map(f => ({ funcao: f.funcao, ...(f.nome ? { nome: f.nome } : {}) })) };
     for (const [id, s] of Object.entries(cols.situacao || {})) if (s && !s._del && s.ativo !== false) out.cols.situacao[id] = { nome: s.nome, ativo: true, meses: s.meses || {} };
+    out.cols.avisos = {}; out.cols.fotos = {};
+    for (const [id, a] of Object.entries(cols.avisos || {})) if (a && !a._del) out.cols.avisos[id] = { titulo: a.titulo, texto: a.texto || "", criado: a.criado, ate: a.ate || "", fixado: !!a.fixado };
+    for (const [id, f] of Object.entries(cols.fotos || {})) if (f && !f._del) out.cols.fotos[id] = { arquivo: f.arquivo, legenda: f.legenda || "", data: f.data };
     const g = ((cols.config || {}).geral) || {};
-    out.cols.config.geral = { valorMensal: g.valorMensal, inicioEscala: g.inicioEscala || "", ...(g.pix ? { pix: g.pix } : {}) };
+    out.cols.config.geral = { valorMensal: g.valorMensal, inicioEscala: g.inicioEscala || "", ...(g.pix ? { pix: g.pix } : {}), ...(g.telCoordenacao ? { telCoordenacao: g.telCoordenacao } : {}) };
     return out;
   }
 
@@ -201,7 +220,15 @@ const Dados = (() => {
     document.addEventListener("visibilitychange", aoVer);
     window.addEventListener("online", rodada);
     setTimeout(rodada, 50);
-    return { ...loja, sincronizar: rodada, status: () => ({ ...SY }),
+    // Foto: cifrada com o código do grupo e guardada no repositório do app (só quem tem o código vê)
+    async function enviarFoto(id, bytes) {
+      const codigo = (((loja.estado().cols.config || {}).grupo) || {}).codigo;
+      if (!codigo) throw { code: "semcodigo", message: "Crie o código do grupo antes de enviar fotos." };
+      const arquivo = `dados/fotos/${id}.json`;
+      await escreverArquivo(cfg.token, GH.repoApp, arquivo, await cifrarBytes(bytes, codigo, SAL_FOTOS), null, "Nova foto no mural (criptografada)");
+      return arquivo;
+    }
+    return { ...loja, sincronizar: rodada, status: () => ({ ...SY }), enviarFoto,
       parar: () => { parado = true; clearInterval(intervalo); clearTimeout(SY.timer); document.removeEventListener("visibilitychange", aoVer); window.removeEventListener("online", rodada); } };
   }
   async function conectarNuvem(token) {
@@ -251,5 +278,5 @@ const Dados = (() => {
       parar: () => { parado = true; clearInterval(intervalo); document.removeEventListener("visibilitychange", aoVer); } };
   }
 
-  return { GH, ler, gravar, novoId, lojaLocal, lojaClaude, lojaNuvem, lojaGrupo, conectarNuvem, abrirGrupo, gerarCodigo, limparCodigo, cifrar, decifrar, mesclar, extrairPublico, lista };
+  return { GH, ler, gravar, novoId, baixarFoto, lojaLocal, lojaClaude, lojaNuvem, lojaGrupo, conectarNuvem, abrirGrupo, gerarCodigo, limparCodigo, cifrar, decifrar, mesclar, extrairPublico, lista };
 })();
