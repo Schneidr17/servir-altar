@@ -1,0 +1,52 @@
+rules_version = '2';
+// Regras do Servir ao Altar. Cole no Firebase em Firestore Database → Regras → Publicar.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function logado() { return request.auth != null; }
+    function eu() { return /databases/$(database)/documents/usuarios/$(request.auth.uid); }
+    function papel() { return exists(eu()) ? get(eu()).data.papel : ''; }
+    function coord() { return logado() && papel() == 'coordenacao'; }
+    function aprovado() { return logado() && (papel() == 'servidor' || papel() == 'coordenacao'); }
+    function dono() { return /databases/$(database)/documents/sistema/dono; }
+
+    // O primeiro a configurar vira a coordenação. Depois disso ninguém mais consegue.
+    match /sistema/dono {
+      allow read: if logado();
+      allow create: if logado() && request.resource.data.uid == request.auth.uid;
+    }
+
+    // Conta de cada pessoa: começa como "pendente" até a coordenação aprovar
+    match /usuarios/{uid} {
+      allow read: if logado() && (request.auth.uid == uid || coord());
+      allow create: if logado() && request.auth.uid == uid && (
+        request.resource.data.papel == 'pendente' ||
+        (request.resource.data.papel == 'coordenacao' && getAfter(dono()).data.uid == request.auth.uid));
+      allow update: if coord() ||
+        (logado() && request.auth.uid == uid && request.resource.data.papel == 'coordenacao' && getAfter(dono()).data.uid == request.auth.uid);
+      allow delete: if coord();
+    }
+
+    // Ficha de inscrição: a pessoa preenche a própria enquanto aguarda aprovação
+    match /fichas/{uid} {
+      allow read: if logado() && (request.auth.uid == uid || coord());
+      allow create, update: if logado() && request.auth.uid == uid && request.resource.data.status == 'pendente'
+        && (resource == null || resource.data.status == 'pendente');
+      allow update, delete: if coord();
+    }
+
+    // O que todos os aprovados veem
+    match /escala/{id} { allow read: if aprovado(); allow write: if coord(); }
+    match /situacao/{id} { allow read: if aprovado(); allow write: if coord(); }
+    match /config/{id} { allow read: if aprovado(); allow write: if coord(); }
+    match /avisos/{id} { allow read: if aprovado(); allow write: if coord(); }
+    match /eventos/{id} { allow read: if aprovado(); allow write: if coord(); }
+    match /fotos/{id} { allow read: if aprovado(); allow write: if coord(); }
+    match /fotos_full/{id} { allow read: if aprovado(); allow write: if coord(); }
+    match /videos/{id} { allow read: if aprovado(); allow write: if coord(); }
+
+    // Só a coordenação
+    match /membros/{id} { allow read, write: if coord(); }
+    match /contribuicoes/{id} { allow read, write: if coord(); }
+    match /reunioes/{id} { allow read, write: if coord(); }
+  }
+}

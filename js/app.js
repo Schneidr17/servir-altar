@@ -136,7 +136,7 @@ function versoDoDia(off = 0) { const d = new Date(); d.setDate(d.getDate() + off
 const S = {
   tab: "inicio", modo: "exemplo", loja: null, coord: false, admin: false, previa: false, pronto: false, animar: true,
   dl: null, assets: null, sync: null,
-  escala: [], membros: [], contrib: {}, situacao: [], avisos: [], fotos: [], videos: [], reunioes: [], eventos: [], config: { valorMensal: 5 }, grupo: null, trocaPendente: null,
+  escala: [], membros: [], contrib: {}, situacao: [], avisos: [], fotos: [], videos: [], reunioes: [], eventos: [], fichas: [], tela: null, config: { valorMensal: 5 }, grupo: null, trocaPendente: null,
   eu: "", local: "todos", vistaEscala: "lista", filtro: "proximas", mesCal: hoje().slice(0, 7), diaSel: hoje(),
   busca: "", filtroTipo: "Todos", mes: hoje().slice(0, 7), filtroCaixa: "todos", versoOff: 0, pixOpcao: null
 };
@@ -355,6 +355,13 @@ const VISTAS = {}, LIGAR = {};
 let renderT;
 function agendarRender() { clearTimeout(renderT); renderT = setTimeout(render, 40); }
 function render() {
+  if (S.tela && typeof TELAS !== "undefined" && TELAS[S.tela]) {
+    $("nav.abas").hidden = true;
+    $("#app").innerHTML = TELAS[S.tela]();
+    LIGAR_TELA[S.tela] && LIGAR_TELA[S.tela]($("#app"));
+    return;
+  }
+  $("nav.abas").hidden = false;
   const tabsOk = [...abasDisponiveis().map(t => t[0]), "ajustes", "pastoral"];
   if (!tabsOk.includes(S.tab)) S.tab = "inicio";
   renderAbas();
@@ -688,6 +695,7 @@ async function carregarFotos(root) {
   for (const img of $$("img[data-foto]", root)) {
     const f = S.fotos.find(x => x.id === img.dataset.foto); if (!f) continue;
     if (f.url) { img.src = f.url; continue; }
+    if (f.thumb) { img.src = fotoURL.get(f.id) || f.thumb; continue; }
     if (fotoURL.has(f.id)) { img.src = fotoURL.get(f.id); continue; }
     const cod = codigoFotos(); if (!cod || !f.arquivo) continue;
     Dados.baixarFoto(f.arquivo, cod).then(b => { const u = URL.createObjectURL(b); fotoURL.set(f.id, u); $$(`img[data-foto="${f.id}"]`).forEach(i => i.src = u); }).catch(() => {});
@@ -755,7 +763,12 @@ async function enviarFotos(arquivos) {
         ok.textContent = `Enviando ${feitas + 1} de ${arquivos.length}…`;
         try {
           const id = S.loja.novoId();
-          if (S.modo === "nuvem") {
+          if (S.modo === "firebase") {
+            const grande = await reduzirImagem(arq, 1280, .8), mini = await reduzirImagem(arq, 360, .7);
+            const paraURL = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
+            await gravar("fotos_full", id, { url: await paraURL(grande) });
+            await gravar("fotos", id, { thumb: await paraURL(mini), legenda, data: hoje() });
+          } else if (S.modo === "nuvem") {
             const blob = await reduzirImagem(arq, 1600, .82), arquivo = await S.loja.enviarFoto(id, new Uint8Array(await blob.arrayBuffer()));
             fotoURL.set(id, URL.createObjectURL(blob));
             await gravar("fotos", id, { arquivo, legenda, data: hoje() });
@@ -772,12 +785,13 @@ async function enviarFotos(arquivos) {
 }
 function verFoto(f) {
   if (!f) return;
+  if (S.modo === "firebase" && f.thumb && !fotoURL.has(f.id)) S.loja.ler("fotos_full", f.id).then(g => { if (g && g.url) { fotoURL.set(f.id, g.url); $$(`img[data-foto="${f.id}"]`).forEach(i => i.src = g.url); } }).catch(() => {});
   abrirFolha(f.legenda || "Foto", `<div class="form"><img data-foto="${f.id}" alt="${esc(f.legenda || "")}" style="width:100%;border-radius:16px;background:var(--pedra);min-height:200px;object-fit:contain">
     <p class="nota">${esc(br(f.data))}</p>
     ${podeEditar() && S.modo !== "grupo" ? '<button class="btn perigo" type="button" id="delFoto">Tirar do mural</button>' : ""}</div>`, c => {
     carregarFotos(c);
     const d = c.querySelector("#delFoto");
-    if (d) d.onclick = async () => { const copia = semId(f); if (await apagar("fotos", f.id)) { fecharFolha(); toast("Foto retirada.", { rotulo: "Desfazer", fn: () => gravar("fotos", f.id, copia) }); } };
+    if (d) d.onclick = async () => { const copia = semId(f); if (S.modo === "firebase") apagar("fotos_full", f.id); if (await apagar("fotos", f.id)) { fecharFolha(); toast("Foto retirada.", { rotulo: "Desfazer", fn: () => gravar("fotos", f.id, copia) }); } };
   });
 }
 function todasFotos() {
@@ -1163,10 +1177,11 @@ function gerarMes() {
 }
 
 /* ---------- MEMBROS ---------- */
-const segMembros = () => `<div class="seg" role="group" aria-label="Seção" style="align-self:flex-start"><button type="button" data-secm="membros" aria-pressed="${!["reunioes", "relatorio"].includes(S.secaoMembros)}">Membros</button><button type="button" data-secm="reunioes" aria-pressed="${S.secaoMembros === "reunioes"}">Reuniões</button><button type="button" data-secm="relatorio" aria-pressed="${S.secaoMembros === "relatorio"}">Relatório</button></div>`;
+const segMembros = () => `<div class="seg" role="group" aria-label="Seção" style="align-self:flex-start"><button type="button" data-secm="membros" aria-pressed="${!["reunioes", "relatorio", "inscricoes"].includes(S.secaoMembros)}">Membros</button><button type="button" data-secm="reunioes" aria-pressed="${S.secaoMembros === "reunioes"}">Reuniões</button><button type="button" data-secm="relatorio" aria-pressed="${S.secaoMembros === "relatorio"}">Relatório</button>${S.modo === "firebase" ? `<button type="button" data-secm="inscricoes" aria-pressed="${S.secaoMembros === "inscricoes"}">Inscrições${S.fichas.filter(f => f.status === "pendente").length ? " · " + S.fichas.filter(f => f.status === "pendente").length : ""}</button>` : ""}</div>`;
 VISTAS.membros = () => {
   if (S.secaoMembros === "reunioes") return vReunioes();
   if (S.secaoMembros === "relatorio") return vRelatorio();
+  if (S.secaoMembros === "inscricoes") return vInscricoes();
   const q = norm(S.busca), mesAtual = hoje().slice(5, 7);
   let lista = S.membros.filter(m => S.filtroTipo === "Todos" ? m.ativo !== false : S.filtroTipo === "Inativos" ? m.ativo === false : S.filtroTipo === "Aniversariantes" ? m.ativo !== false && m.nascimento && m.nascimento.slice(5, 7) === mesAtual : m.tipo === S.filtroTipo && m.ativo !== false);
   if (q) lista = S.membros.filter(m => norm([m.nome, m.comunidade, m.responsavel, m.disponibilidade].join(" ")).includes(q));
@@ -1192,6 +1207,7 @@ LIGAR.membros = root => {
   $$("[data-secm]", root).forEach(b => b.onclick = () => { S.secaoMembros = b.dataset.secm; S.animar = true; render(); });
   if (S.secaoMembros === "reunioes") return ligarReunioes(root);
   if (S.secaoMembros === "relatorio") return ligarRelatorio(root);
+  if (S.secaoMembros === "inscricoes") return ligarInscricoes(root);
   $("#novoM", root).onclick = () => formMembro();
   $("#csv", root).onclick = exportarCSV;
   const b = $("#busca", root);
@@ -1577,7 +1593,7 @@ function textoStatus() {
 }
 VISTAS.ajustes = () => {
   const item = (ic, t, s, botao) => `<div class="item-ajuste"><span class="ic azul">${ic}</span><div class="txt"><b>${t}</b><span class="meta">${s}</span></div>${botao || ""}</div>`;
-  const modoTxt = { claude: "Dentro do Claude, com os dados do grupo.", exemplo: "Exemplo com nomes fictícios, só neste aparelho.", nuvem: "Coordenação conectada ao GitHub.", grupo: "Servidor: escala do grupo pelo código." }[S.modo];
+  const modoTxt = { firebase: "Conta do grupo.", claude: "Dentro do Claude, com os dados do grupo.", exemplo: "Exemplo com nomes fictícios, só neste aparelho.", nuvem: "Coordenação conectada ao GitHub.", grupo: "Servidor: escala do grupo pelo código." }[S.modo];
   const notif = "Notification" in window && S.modo !== "claude";
   return `<div class="vista">
     <div class="cab"><h2>Ajustes</h2><button class="btn sm" type="button" data-ir="inicio">${IC.voltar} Voltar</button></div>
@@ -1587,8 +1603,10 @@ VISTAS.ajustes = () => {
       ${S.modo !== "claude" && !instalado() ? item(IC.instalar, "Instalar no celular", "Ganha ícone na tela inicial e abre sem internet.", `<button class="btn sm primario" type="button" id="aInst">Instalar</button>`) : ""}
     </section>
     <section class="cartao grupo-ajustes" aria-label="Dados do app">
-      ${item(IC.nuvem, "Dados do app", esc(modoTxt) + (S.sync ? "<br>" + esc(textoStatus()) : ""), S.sync ? `<button class="btn sm" type="button" id="aSync">Atualizar</button>` : "")}
-      ${S.modo === "exemplo" ? item(IC.chave, "Tenho o código do grupo", "Para servidores e responsáveis verem a escala de verdade.", `<button class="btn sm primario" type="button" id="aGrupo">Entrar</button>`) + item(IC.chave, "Sou da coordenação", "Conecte ao GitHub para guardar os dados do grupo.", `<button class="btn sm" type="button" id="aNuvem">Conectar</button>`) + item(IC.gerar, "Recomeçar o exemplo", "Volta os dados fictícios ao início.", `<button class="btn sm" type="button" id="aReset">Recomeçar</button>`) : ""}
+      ${S.modo === "firebase" ? item(IC.pessoa, "Minha conta", esc((Fb.auth() && Fb.auth().currentUser && Fb.auth().currentUser.email) || "") + (S.coord ? " · coordenação" : " · servidor"), `<button class="btn sm" type="button" id="aSenha">Trocar senha</button>`) + item(IC.sair, "Sair da conta", "Para entrar com outra conta neste aparelho.", `<button class="btn sm perigo" type="button" id="aSairConta">Sair</button>`) : ""}
+      ${S.modo === "exemplo" && typeof Fb !== "undefined" && Fb.ativo() ? item(IC.pessoa, "Entrar com minha conta", "Use seu e-mail e senha para ver o grupo de verdade.", `<button class="btn sm primario" type="button" id="aConta">Entrar</button>`) : ""}
+      ${S.modo === "firebase" ? "" : item(IC.nuvem, "Dados do app", esc(modoTxt) + (S.sync ? "<br>" + esc(textoStatus()) : ""), S.sync ? `<button class="btn sm" type="button" id="aSync">Atualizar</button>` : "")}
+      ${S.modo === "exemplo" && !(typeof Fb !== "undefined" && Fb.ativo()) ? item(IC.chave, "Tenho o código do grupo", "Para servidores e responsáveis verem a escala de verdade.", `<button class="btn sm primario" type="button" id="aGrupo">Entrar</button>`) + item(IC.chave, "Sou da coordenação", "Conecte ao GitHub para guardar os dados do grupo.", `<button class="btn sm" type="button" id="aNuvem">Conectar</button>`) + item(IC.gerar, "Recomeçar o exemplo", "Volta os dados fictícios ao início.", `<button class="btn sm" type="button" id="aReset">Recomeçar</button>`) : ""}
       ${S.modo === "nuvem" ? item(IC.chave, "Código do grupo", S.grupo && S.grupo.codigo ? "Os servidores usam este código para ver a escala." : "Crie o código para os servidores verem a escala.", `<button class="btn sm primario" type="button" id="aCodigo">${S.grupo && S.grupo.codigo ? "Ver código" : "Criar"}</button>`) : ""}
       ${S.modo === "grupo" ? item(IC.chave, "Código do grupo", "Toque para trocar, se a coordenação mandar um novo.", `<button class="btn sm" type="button" id="aGrupo">Trocar</button>`) : ""}
       ${S.modo === "nuvem" || S.modo === "grupo" ? item(IC.sair, "Sair deste aparelho", "Apaga os dados guardados aqui. Nada some do grupo.", `<button class="btn sm perigo" type="button" id="aSair">Sair</button>`) : ""}
@@ -1598,6 +1616,7 @@ VISTAS.ajustes = () => {
       ${item(IC.whats, "WhatsApp da coordenação", S.config.telCoordenacao ? esc(foneBonito(S.config.telCoordenacao)) + " · recebe os pedidos de troca." : "Para receber os pedidos de troca dos servidores.", `<button class="btn sm" type="button" id="aTel" ${S.previa ? "disabled" : ""}>${S.config.telCoordenacao ? "Mudar" : "Cadastrar"}</button>`)}
       ${item(IC.chave, "Chave Pix", S.config.pix && S.config.pix.chave ? esc(S.config.pix.tipo + " · " + S.config.pix.chave) : "Ainda não cadastrada.", `<button class="btn sm" type="button" id="aPix" ${S.previa ? "disabled" : ""}>Editar</button>`)}
       ${item(IC.escala, "Início da escala", "As missas são geradas a partir de " + esc(br(inicioEscala())) + ".", `<button class="btn sm" type="button" id="aInicio" ${S.previa ? "disabled" : ""}>Mudar</button>`)}
+      ${S.modo === "firebase" ? item(IC.nuvem, "Importar dados", "Traz os membros, a escala e o caixa de um arquivo .json.", `<button class="btn sm" type="button" id="aImportar" ${S.previa ? "disabled" : ""}>Importar</button>`) : ""}
       ${S.modo !== "grupo" ? item(IC.baixar, "Cópia de segurança", "Baixa todos os dados num arquivo, para guardar.", `<button class="btn sm" type="button" id="aBackup" ${S.previa ? "disabled" : ""}>Baixar</button>`) : ""}
     </section>` : ""}
     <section class="cartao grupo-ajustes" aria-label="Sobre">
@@ -1628,7 +1647,11 @@ LIGAR.ajustes = root => {
     c.querySelector("#ftel").onsubmit = async ev => { ev.preventDefault(); const d = c.querySelector("#t_tel").value.replace(/\D/g, ""); if (d.length < 10) { toast("Digite o número com DDD."); return; } if (await gravar("config", "geral", { ...S.config, telCoordenacao: d })) { fecharFolha(); toast("WhatsApp da coordenação salvo."); } };
   }));
   on("aInicio", mudarInicio);
-  on("aBackup", () => { const st = S.loja.estado ? S.loja.estado() : null; if (!st) { toast("A cópia de segurança fica disponível no app instalado."); return; } baixar(`servir-ao-altar-${hoje()}.json`, JSON.stringify(st, null, 1), "application/json"); });
+  on("aConta", () => { lsSet("modo", null); iniciarFirebase(); });
+  on("aSairConta", () => Fb.sair());
+  on("aSenha", async () => { try { await Fb.recuperar(Fb.auth().currentUser.email); toast("Mandamos um link para trocar a senha no seu e-mail."); } catch (e) { toast("Não foi possível agora."); } });
+  on("aImportar", () => importarDados());
+  on("aBackup", () => { const st = S.loja.estado ? S.loja.estado() : { v: 1, t: Date.now(), cols: Object.fromEntries([["membros", S.membros], ["escala", S.escala], ["situacao", S.situacao], ["contribuicoes", Object.values(S.contrib)], ["reunioes", S.reunioes], ["avisos", S.avisos], ["eventos", S.eventos], ["videos", S.videos]].map(([c, l]) => [c, Object.fromEntries(l.map(d => [d.id, semId(d)]))])) }; if (!st) { toast("A cópia de segurança fica disponível no app instalado."); return; } baixar(`servir-ao-altar-${hoje()}.json`, JSON.stringify(st, null, 1), "application/json"); });
 };
 function mudarInicio() {
   abrirFolha("Início da escala", `<form class="form" id="fi"><p class="meta">O botão “Gerar mês” e a lista de datas da nova missa começam nesta data.</p><label class="campo">Data${campoData("i_data", inicioEscala())}</label><button class="btn primario" type="submit">Salvar</button></form>`, c => {
@@ -1808,6 +1831,7 @@ function conectarListas() {
   ouvir("videos", d => S.videos = d.sort((a, b) => (b.data || "").localeCompare(a.data || "")));
   ouvir("situacao", d => S.situacao = d);
   ouvir("config", d => { const g = d.find(x => x.id === "geral"); S.config = { valorMensal: 5, ...(g ? semId(g) : {}) }; const gr = d.find(x => x.id === "grupo"); S.grupo = gr ? semId(gr) : null; });
+  if (S.admin && S.modo === "firebase") ouvir("fichas", d => S.fichas = d);
   if (S.admin) { ouvir("reunioes", d => S.reunioes = d); ouvir("membros", d => { S.membros = d; clearTimeout(S._tipos); S._tipos = setTimeout(acertarTipos, 3000); }); ouvir("contribuicoes", d => { S.contrib = {}; d.forEach(c => S.contrib[c.id] = c); }); }
   else { S.membros = []; S.contrib = {}; }
   setTimeout(() => { if (!S.pronto) { S.pronto = true; render(); } }, 8000);
@@ -1849,8 +1873,12 @@ async function iniciar() {
     conectarListas(); render();
     return;
   }
+  if (typeof Fb !== "undefined" && Fb.ativo() && ls("modo") !== "exemplo") { await iniciarFirebase(); registrarSW(); return; }
   await iniciarLoja();
   if (!ls("visto")) { lsSet("visto", "1"); setTimeout(boasVindas, 700); }
+  registrarSW();
+}
+function registrarSW() {
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     // sempre procura a versão nova do app; quando ela chega, recarrega uma vez
     const tinha = !!navigator.serviceWorker.controller;
