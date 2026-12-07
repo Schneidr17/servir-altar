@@ -1,6 +1,13 @@
 /* Contas com e-mail e senha (Firebase). Cada pessoa cria a conta, preenche a ficha de inscrição
    e a coordenação aprova. Quando o projeto do Firebase existir, a configuração entra aqui. */
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAGgwGmHYm9375FeV0ixK3DFDxanqpy9LM",
+  authDomain: "servir-altar.firebaseapp.com",
+  projectId: "servir-altar",
+  storageBucket: "servir-altar.firebasestorage.app",
+  messagingSenderId: "753059397414",
+  appId: "1:753059397414:web:f768a5ce61f992415c8be7"
+};
 
 const Fb = (() => {
   let auth = null, db = null, usuario = null, desligaUsuario = null;
