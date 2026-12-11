@@ -187,8 +187,7 @@ function vPreparo() {
 }
 function vMissal() {
   return `<section class="faixa">${IC.info}<div><b>Para o cerimoniário marcar o missal.</b> Páginas do Missal Romano (Brasil, 2023). Confira sempre no livro antes da Missa. Em dúvida sobre uma celebração, pergunte à coordenação.</div></section>`
-    + MISSAL.map(([t, itens]) => `<section class="cartao"><span class="rotulo">${esc(t)}</span>${itens.map(([n, p]) => `<div class="conta" style="margin-top:8px"><span>${esc(n)}</span><b class="num">p. ${esc(p)}</b></div>`).join("")}${TRECHOS_MISSAL[t] ? `<div class="chips" style="margin-top:12px">${TRECHOS_MISSAL[t].map(([r, f]) => `<a class="chip" href="${TRECHO(f)}" target="_blank" rel="noopener">📖 ${esc(r)}</a>`).join("")}</div>` : ""}</section>`).join("")
-    + `<section class="cartao"><span class="rotulo">Missal completo</span><p class="meta" style="margin-top:6px">O livro inteiro é pesado (cerca de 100 MB). Prefira os trechos acima, que abrem rápido.</p><div class="chips" style="margin-top:10px"><a class="chip" href="https://github.com/Schneidr17/servir-altar-dados/blob/main/formacao/missal-romano-2023.pdf" target="_blank" rel="noopener">📕 Abrir o Missal completo</a></div></section>`;
+    + MISSAL.map(([t, itens]) => `<section class="cartao"><span class="rotulo">${esc(t)}</span>${itens.map(([n, p]) => `<div class="conta" style="margin-top:8px"><span>${esc(n)}</span><b class="num">p. ${esc(p)}</b></div>`).join("")}</section>`).join("");
 }
 
 
