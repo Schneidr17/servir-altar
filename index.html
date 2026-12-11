@@ -419,6 +419,16 @@ details.oracao[open] summary::after{content:" −"}
 .zoom-fecha{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px;z-index:2;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:20px}
 .zoom-dica{color:#ccc;font-size:12px;text-align:center;padding:10px calc(env(safe-area-inset-bottom) + 10px)}
 
+.avatar-eu{flex:none;width:48px;height:48px;border-radius:50%;border:2px solid var(--talha-viva);background:var(--azul-2,#1c2a55);color:var(--talha-viva);font-weight:700;font-size:16px;display:grid;place-items:center;overflow:hidden;position:relative;cursor:pointer;padding:0}
+.avatar-eu img{width:100%;height:100%;object-fit:cover}
+.avatar-eu.grande{width:88px;height:88px;font-size:28px}
+.avatar-eu .lapis{position:absolute;bottom:2px;right:2px;font-size:14px;background:var(--papel);border-radius:50%;width:24px;height:24px;display:grid;place-items:center}
+.perfil-topo{display:flex;gap:16px;align-items:center}
+.tres-num{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;text-align:center}
+.tres-num b{display:block;font-size:26px}
+.tres-num span{font-size:12px;color:var(--tinta-2)}
+@media (max-width:360px){.chips .chip{font-size:13px;padding:7px 11px}.cartao{padding-inline:14px}h2{font-size:20px}}
+
 /* ---------- Avisos ---------- */
 .faixa{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:var(--manto-claro);color:var(--tinta);font-size:13.5px;border:1px solid color-mix(in srgb,var(--manto) 25%,transparent)}
 .faixa svg{width:20px;height:20px;flex:none;color:var(--manto);margin-top:1px}

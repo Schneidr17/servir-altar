@@ -362,7 +362,7 @@ function render() {
     return;
   }
   $("nav.abas").hidden = false;
-  const tabsOk = [...abasDisponiveis().map(t => t[0]), "ajustes", "pastoral"];
+  const tabsOk = [...abasDisponiveis().map(t => t[0]), "ajustes", "pastoral", "perfil"];
   if (!tabsOk.includes(S.tab)) S.tab = "inicio";
   renderAbas();
   const app = $("#app"), y = window.scrollY;
@@ -449,7 +449,9 @@ function grupoPorDia(lista, opc = {}) {
 function saudacao() {
   const h = new Date().getHours(), oi = h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
   const nome = S.eu ? primeiroNome(S.eu) : S.admin ? "coordenação" : "";
-  return `<section class="saudacao"><span class="rotulo">${esc(cap(dataLonga(hoje())))}</span><h2>${oi}${nome ? ", " + esc(nome) : ""}</h2></section>`;
+  const foto = ls("minha_foto");
+  return `<section class="saudacao" style="display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0"><span class="rotulo">${esc(cap(dataLonga(hoje())))}</span><h2>${oi}${nome ? ", " + esc(nome) : ""}</h2></div>
+    ${S.eu && !S.admin ? `<button type="button" class="avatar-eu" data-ir="perfil" aria-label="Meu perfil">${foto ? `<img src="${foto}" alt="">` : esc(iniciais(S.eu))}</button>` : ""}</section>`;
 }
 function cartaoLiturgia() {
   const L = Liturgia.dia(hoje()), dom = Liturgia.dia(addDays(hoje(), 7 - new Date().getDay()));
@@ -565,10 +567,12 @@ VISTAS.inicio = () => {
   return `<div class="vista">
     ${faixaExemplo()}
     ${saudacao()}
-    ${cartaoMural()}
     ${!S.eu && nomes.length && !S.admin ? cartaoQuemSou() : ""}
+    ${!S.admin && minhas[0] ? cartaoProxima(minhas[0]) : ""}
+    ${!S.admin && S.eu && !minhas[0] ? '<section class="faixa">' + IC.info + '<div><b>Você não está em nenhuma escala por enquanto.</b> Quando a coordenação publicar, sua próxima missa aparece aqui.</div></section>' : ""}
+    ${cartaoMural()}
+    ${S.admin && minhas[0] ? cartaoProxima(minhas[0]) : ""}
     ${cartaoLiturgia()}
-    ${minhas[0] ? cartaoProxima(minhas[0]) : ""}
     ${S.admin ? cartaoPendencias() : ""}
     ${S.admin ? cartaoHojeMatriz() : ""}
     <section class="lista" aria-label="Missas de hoje">
@@ -708,6 +712,9 @@ VISTAS.pastoral = () => {
     <a class="cartao" href="${INSTAGRAM}" target="_blank" rel="noopener" style="display:flex;gap:14px;align-items:center;text-decoration:none;color:inherit">
       <span class="ic ouro" style="width:48px;height:48px;border-radius:16px">${IC.camera}</span>
       <span style="min-width:0;flex:1"><b style="display:block;font-size:16px">@acolitos.conceicao</b><span class="meta">Siga o Instagram dos Acólitos e Coroinhas</span></span>${IC.seta.replace("<svg", '<svg class="seta-d"')}</a>
+    <section class="cartao hino" aria-label="Hino de São Tarcísio"><span class="rotulo">Hino de São Tarcísio</span>
+      <p class="meta" style="margin:6px 0 10px">Ouça e aprenda o hino do nosso padroeiro.</p>
+      <audio controls preload="none" src="audio/hino-sao-tarcisio.m4a" style="width:100%">Seu celular não toca este áudio.</audio></section>
     <section class="cartao" aria-label="Fotos"><div class="cab"><span class="rotulo">Fotos · ${S.fotos.length}</span>${pode ? `<button class="btn leve sm" type="button" id="novaFoto">${IC.mais} Fotos</button>` : ""}</div>
       ${S.fotos.length ? `<div class="fotos">${S.fotos.map(f => `<button type="button" class="foto" data-abrir-foto="${f.id}" aria-label="${esc(f.legenda || "Foto")}"><img data-foto="${f.id}" alt="${esc(f.legenda || "")}"></button>`).join("")}</div>`
         : `<p class="meta" style="margin-top:6px">${pode ? "Toque em “Fotos” para pôr aqui as fotos das missas, encontros e festas do grupo." : "As fotos das missas e encontros do grupo aparecem aqui."}</p>`}
@@ -1600,6 +1607,7 @@ VISTAS.ajustes = () => {
   return `<div class="vista">
     <div class="cab"><h2>Ajustes</h2><button class="btn sm" type="button" data-ir="inicio">${IC.voltar} Voltar</button></div>
     <section class="cartao grupo-ajustes" aria-label="Você">
+      ${S.eu && !S.admin ? item(IC.pessoa, "Meu perfil", "Foto, presença, caminho e minhas escalas.", '<button class="btn sm" type="button" data-ir="perfil">Abrir</button>') : ""}
       ${item(IC.pessoa, S.eu ? esc(S.eu) : "Quem é você?", S.eu ? "Seu nome neste aparelho." : "Escolha seu nome para ver suas escalas.", `<button class="btn sm" type="button" id="aEu">${S.eu ? "Trocar" : "Escolher"}</button>`)}
       ${notif ? item(IC.sino, "Lembretes das minhas escalas", Notification.permission === "denied" ? "Bloqueado no celular. Libere nas configurações do aparelho." : ls("lembretes") === "1" && Notification.permission === "granted" ? "Ligado: avisa no dia e na véspera quando você abrir o app." : "Avisa no dia e na véspera de cada escala sua.", Notification.permission === "denied" ? "" : `<button class="btn sm" type="button" id="aNotif">${ls("lembretes") === "1" && Notification.permission === "granted" ? "Desligar" : "Ligar"}</button>`) : ""}
       ${S.modo !== "claude" && !instalado() ? item(IC.instalar, "Instalar no celular", "Ganha ícone na tela inicial e abre sem internet.", `<button class="btn sm primario" type="button" id="aInst">Instalar</button>`) : ""}
@@ -1911,3 +1919,53 @@ window.addEventListener("hashchange", () => {
   if (h && h !== S.tab && VISTAS[h]) irPara(h);
 });
 iniciar();
+
+
+/* ---------- MEU PERFIL (coroinha) ---------- */
+function presencaNome(nome) {
+  const r = { p: 0, f: 0, j: 0 };
+  S.escala.forEach(e => { if (!terminou(e)) return; (e.funcoes || []).forEach((f, i) => { const v = (e.presenca || {})[i]; if (f.nome && norm(f.nome) === norm(nome) && r[v] != null) r[v]++; }); });
+  return r;
+}
+VISTAS.perfil = () => {
+  if (!S.eu) return `<div class="vista"><div class="cab"><h2>Meu perfil</h2><button class="btn sm" type="button" data-ir="inicio">${IC.voltar} Voltar</button></div>
+    <section class="faixa ouro">${IC.pessoa}<div><b>Escolha seu nome</b> para ver seu perfil.<div class="acoes"><button class="btn sm ouro" type="button" id="pfEu">Escolher meu nome</button></div></div></section></div>`;
+  const foto = ls("minha_foto"), sit = S.situacao.find(x => norm(x.nome) === norm(S.eu)), tipo = (sit && sit.tipo) || "Coroinha";
+  const pr = presencaNome(S.eu), tot = pr.p + pr.f + pr.j, pct = tot ? Math.round(pr.p / tot * 100) : null;
+  const minhas = proximas().filter(e => (e.funcoes || []).some(souEu)).slice(0, 5);
+  const funcao = e => (e.funcoes.find(souEu) || {}).funcao || "";
+  return `<div class="vista">
+    <div class="cab"><h2>Meu perfil</h2><button class="btn sm" type="button" data-ir="inicio">${IC.voltar} Voltar</button></div>
+    <section class="cartao perfil-topo">
+      <button type="button" class="avatar-eu grande" id="pfFoto" aria-label="Trocar minha foto">${foto ? `<img src="${foto}" alt="">` : esc(iniciais(S.eu))}<span class="lapis">📷</span></button>
+      <div style="min-width:0"><h3 style="font-family:var(--f-verso);font-size:24px;line-height:1.1">${esc(S.eu)}</h3><span class="pilula voce">${esc(tipo)}</span></div>
+      <input type="file" id="pfArq" accept="image/*" hidden></section>
+    <section class="cartao"><span class="rotulo">Minha presença</span>
+      ${tot ? `<div class="tres-num"><div><b class="num">${pr.p}</b><span>vim</span></div><div><b class="num">${pr.j}</b><span>justifiquei</span></div><div><b class="num">${pr.f}</b><span>faltei</span></div></div>
+      <p class="nota" style="margin-top:8px">Presença: <b>${pct}%</b> das missas com chamada.</p>` : '<p class="meta" style="margin-top:6px">Ainda não há chamada registrada com o seu nome.</p>'}</section>
+    ${cartaoMeuCaminho()}
+    <section class="lista" aria-label="Minhas próximas escalas"><div class="cab"><h2>Minhas próximas missas</h2></div>
+      ${minhas.length ? minhas.map(e => `<div class="cartao" style="display:flex;justify-content:space-between;gap:10px;align-items:center"><span><b>${esc(cap(rotuloDia(e.data)))}</b> às ${esc(H(e.hora))}<br><span class="meta">${esc(e.celebracao || "Santa Missa")}</span></span><span class="pilula voce">${esc(funcao(e))}</span></div>`).join("")
+        : '<div class="vazio"><b>Nenhuma escala marcada</b>Quando a coordenação publicar, aparece aqui.</div>'}</section>
+    <section class="cartao"><span class="rotulo">Neste celular</span><div class="chips" style="margin-top:10px">
+      <button class="chip" type="button" id="pfTroca">Trocar meu nome</button>${foto ? '<button class="chip" type="button" id="pfTiraFoto">Tirar minha foto</button>' : ""}</div>
+      <p class="nota" style="margin-top:8px">Sua foto fica só neste celular. Ninguém mais vê.</p></section></div>`;
+};
+LIGAR.perfil = root => {
+  const e1 = $("#pfEu", root); if (e1) e1.onclick = escolherEu;
+  const t = $("#pfTroca", root); if (t) t.onclick = escolherEu;
+  const tf = $("#pfTiraFoto", root); if (tf) tf.onclick = () => { lsSet("minha_foto", null); render(); };
+  const arq = $("#pfArq", root), bf = $("#pfFoto", root);
+  if (bf) bf.onclick = () => arq.click();
+  if (arq) arq.onchange = () => {
+    const f = arq.files[0]; if (!f) return;
+    const img = new Image(); img.onload = () => {
+      const lado = 240, c = document.createElement("canvas"); c.width = c.height = lado;
+      const m = Math.min(img.width, img.height), cx = c.getContext("2d");
+      cx.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, lado, lado);
+      try { lsSet("minha_foto", c.toDataURL("image/jpeg", 0.8)); toast("Foto salva."); } catch (e) { toast("Não deu para salvar a foto."); }
+      URL.revokeObjectURL(img.src); render();
+    };
+    img.src = URL.createObjectURL(f);
+  };
+};
