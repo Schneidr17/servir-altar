@@ -1274,13 +1274,14 @@ function formMembro(m) {
     ${inp("endereco", "Endereço")}
     <div class="dois">${inp("entrada", "Entrou no grupo em", "date")}<label class="campo">Situação<select id="m_ativo"><option value="1" ${v.ativo !== false ? "selected" : ""}>Ativo</option><option value="0" ${v.ativo === false ? "selected" : ""}>Inativo</option></select></label></div>
     <label class="campo">Disponibilidade (dias e horários)<textarea id="m_disponibilidade" placeholder="Ex.: Sábado às 18h; Domingo às 11h">${esc(v.disponibilidade || "")}</textarea><span class="nota">Ajuda o app a sugerir quem chamar para cada missa.</span></label>
+    <label class="campo" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="m_crisma" ${v.crisma ? "checked" : ""} style="width:22px;height:22px"> Já fez a Crisma</label>
     <label class="campo">Observações<textarea id="m_obs" placeholder="Alergias, sacramentos, tamanho da túnica…">${esc(v.obs || "")}</textarea></label>
     <button class="btn primario" type="submit">Salvar cadastro</button></form>`, body => {
     body.querySelector("#fm").onsubmit = async ev => {
       ev.preventDefault();
       const g = k => body.querySelector("#m_" + k).value.trim();
       const doc = { nome: g("nome"), tipo: g("tipo"), nascimento: g("nascimento"), comunidade: g("comunidade"), telefone: g("telefone"), responsavel: g("responsavel"), parentesco: g("parentesco"),
-        telResponsavel: g("telResponsavel"), endereco: g("endereco"), entrada: g("entrada"), ativo: g("ativo") === "1", disponibilidade: g("disponibilidade"), obs: g("obs") };
+        telResponsavel: g("telResponsavel"), endereco: g("endereco"), entrada: g("entrada"), ativo: g("ativo") === "1", disponibilidade: g("disponibilidade"), obs: g("obs"), crisma: body.querySelector("#m_crisma").checked };
       if (!doc.nome) { toast("Informe o nome completo."); return; }
       for (const [k, rot] of [["nascimento", "nascimento"], ["entrada", "entrada no grupo"]]) {
         if (!doc[k]) continue; const s = iso(doc[k]);

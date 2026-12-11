@@ -14,27 +14,47 @@ function servidas(teste) {
   S.escala.forEach(e => { if (!terminou(e)) return; (e.funcoes || []).forEach((f, i) => { const v = (e.presenca || {})[i]; if (teste(f) && v !== "f" && v !== "j") n++; }); });
   return n;
 }
+// Regras fixas do grupo para subir de nível
+const REGRAS_TXT = {
+  "Acólito": "Ter 14 anos ou mais, ir a pelo menos 80% das missas em que foi escalado e participar de 10 reuniões.",
+  "Cerimoniário": "Ter feito a Crisma e ter 90% de presença nas missas OU 15 reuniões (basta um dos dois)."
+};
 function caminhoDe(m) {
   const alvo = proximoNivel(m.tipo); if (!alvo) return { alvo: null, itens: [], pronto: false };
-  const mt = metas()[alvo], pm = presencaDe(m.id), total = pm.p + pm.f, pct = total ? Math.round(pm.p / total * 100) : null;
-  const itens = [
-    ["Missas servidas", servidas(f => f.membroId === m.id), mt.missas, ""],
-    ["Presença nas missas", pct ?? 0, mt.presenca, "%", pct == null],
-    ["Reuniões", presencaReunioes(m.id).p, mt.reunioes, ""]
-  ].map(([rotulo, atual, meta, un, semDado]) => ({ rotulo, atual, meta, un, ok: !semDado && atual >= meta, semDado }));
-  return { alvo, itens, pronto: itens.every(x => x.ok) };
+  const pm = presencaDe(m.id), total = pm.p + pm.f, pct = total ? Math.round(pm.p / total * 100) : null, reun = presencaReunioes(m.id).p;
+  const it = (rotulo, atual, meta, un, semDado, extra) => ({ rotulo, atual, meta, un, ok: !semDado && atual >= meta, semDado, ...extra });
+  let itens, pronto;
+  if (alvo === "Acólito") {
+    const id = m.nascimento ? idade(m.nascimento) : null;
+    itens = [it("Idade", id ?? 0, 14, " anos", id == null), it("Presença nas missas", pct ?? 0, 80, "%", pct == null), it("Reuniões", reun, 10, "")];
+    pronto = itens.every(x => x.ok);
+  } else {
+    itens = [it("Presença nas missas", pct ?? 0, 90, "%", pct == null, { ou: true }), it("Reuniões", reun, 15, "", false, { ou: true }),
+      { rotulo: "Crisma", sim: !!m.crisma, ok: !!m.crisma }];
+    pronto = !!m.crisma && (itens[0].ok || itens[1].ok);
+  }
+  return { alvo, itens, pronto };
 }
+
 function barra(atual, meta, un = "") {
   const p = Math.min(100, meta ? Math.round(atual / meta * 100) : 0);
   return `<div class="trilha"><i style="width:${p}%" class="${p >= 100 ? "cheia" : ""}"></i></div><span class="nota num">${atual}${un} de ${meta}${un}</span>`;
 }
+function linhaRegra(x) {
+  if (x.sim !== undefined) return `<div class="degrau"><span class="meta">${esc(x.rotulo)}</span><span class="nota">${x.sim ? "✅ Feita" : "⬜ Ainda não (marque no cadastro quando fizer)"}</span></div>`;
+  return `<div class="degrau"><span class="meta">${esc(x.rotulo)}${x.semDado ? " · sem dado ainda" : ""}${x.ok ? " ✅" : ""}</span>${barra(x.atual, x.meta, x.un)}</div>`;
+}
 function blocoCaminho(m) {
   const c = caminhoDe(m);
   if (!c.alvo) return `<div class="caminho"><span class="rotulo">Caminho do servidor</span><p class="meta">${esc(primeiroNome(m.nome))} já é Cerimoniário, o último degrau. 🙌</p></div>`;
+  const ou = c.itens.filter(x => x.ou), resto = c.itens.filter(x => !x.ou);
   return `<div class="caminho"><div class="cab"><span class="rotulo">Caminho até ${esc(c.alvo)}</span>${c.pronto ? '<span class="pilula ok">Pronto para subir</span>' : ""}</div>
-    ${c.itens.map(x => `<div class="degrau"><span class="meta">${esc(x.rotulo)}${x.semDado ? " · sem chamada ainda" : ""}</span>${barra(x.atual, x.meta, x.un)}</div>`).join("")}
+    <p class="nota">${esc(REGRAS_TXT[c.alvo])}</p>
+    ${ou.length ? `<div class="ou-grupo"><span class="nota"><b>Basta um destes:</b></span>${ou.map(linhaRegra).join('<span class="ou-sep">ou</span>')}</div>` : ""}
+    ${resto.map(linhaRegra).join("")}
     ${c.pronto && podeEditar() ? `<button class="btn ouro" type="button" data-promover="${m.id}">Promover a ${esc(c.alvo)}</button>` : ""}</div>`;
 }
+
 async function promover(id) {
   const m = membroPorId(id), alvo = m && proximoNivel(m.tipo); if (!alvo) return;
   if (await gravar("membros", id, { ...semId(m), tipo: alvo })) { fecharFolha(); confete(); toast(`${primeiroNome(m.nome)} agora é ${alvo}!`, { rotulo: "Desfazer", fn: () => gravar("membros", id, semId(m)) }); }
@@ -43,14 +63,15 @@ async function promover(id) {
 function cartaoMeuCaminho() {
   if (!S.eu) return "";
   const sit = S.situacao.find(x => norm(x.nome) === norm(S.eu)), tipo = (sit && sit.tipo) || "Coroinha", alvo = proximoNivel(tipo);
-  const n = servidas(f => f.nome && norm(f.nome) === norm(S.eu)), quiz = Number(ls("quiz_recorde") || 0);
-  const proxima = proximas().find(e => (e.funcoes || []).some(souEu));
+  const pr = typeof presencaNome === "function" ? presencaNome(S.eu) : { p: 0, f: 0 }, tot = pr.p + pr.f, pct = tot ? Math.round(pr.p / tot * 100) : null;
+  const meta = alvo === "Cerimoniário" ? 90 : 80;
   return `<section class="cartao caminho-eu" aria-label="Meu caminho"><div class="cab"><span class="rotulo">Meu caminho · ${esc(tipo)}</span>${alvo ? `<span class="nota">próximo: ${esc(alvo)}</span>` : ""}</div>
     <div class="degraus">${["Coroinha", "Acólito", "Cerimoniário"].map((t, i, a) => `<span class="nivel ${t === tipo ? "atual" : a.indexOf(tipo) > i ? "feito" : ""}">${esc(t)}</span>`).join('<span class="liga"></span>')}</div>
-    ${alvo ? `<div class="degrau"><span class="meta">Missas servidas</span>${barra(n, metas()[alvo].missas)}</div><div class="degrau"><span class="meta">Quiz do Aprender</span>${barra(quiz, 10)}</div>
-      <p class="nota">Presença e reuniões também contam. A coordenação acompanha e avisa quando você estiver pronto para subir.</p>` : '<p class="meta">Você chegou ao último degrau. Ajude os mais novos! 🙌</p>'}
-    ${proxima ? "" : '<p class="nota">Ainda não há escala sua marcada.</p>'}</section>`;
+    ${alvo ? `<p class="meta" style="margin-top:8px"><b>Para ser ${esc(alvo)}:</b> ${esc(REGRAS_TXT[alvo])}</p>
+      <div class="degrau"><span class="meta">Minha presença nas missas${pct == null ? " · sem chamada ainda" : ""}</span>${barra(pct ?? 0, meta, "%")}</div>
+      <p class="nota">As reuniões${alvo === "Acólito" ? " e a idade" : " e a Crisma"} a coordenação confere e avisa quando você estiver pronto para subir.</p>` : '<p class="meta">Você chegou ao último degrau. Ajude os mais novos! 🙌</p>'}</section>`;
 }
+
 function mudarMetas() {
   const mt = metas();
   const linha = alvo => `<fieldset><legend>Para virar ${alvo}</legend><div class="dois">
@@ -104,13 +125,13 @@ function vRelatorio() {
       <p class="nota" style="margin-top:10px">${feitas.length} celebrações já aconteceram · chamada feita em ${chamadas} · ${reus.length} ${reus.length === 1 ? "reunião" : "reuniões"}${reuPres != null ? ` com média de ${reuPres} presentes` : ""} · ${brl(pago)} de ${brl(arrec)} recebidos.</p></section>
     <section class="cartao"><span class="rotulo">🏅 Quem mais serviu</span>${lista(top, x => pessoa(x.m, `${x.s} ${x.s === 1 ? "missa" : "missas"}`))}</section>
     <section class="cartao"><span class="rotulo">Faltas sem justificar</span>${lista(faltas, x => pessoa(x.m, `${x.f} ${x.f === 1 ? "falta" : "faltas"}`))}</section>
-    <section class="cartao"><span class="rotulo">Prontos para subir de nível</span>${lista(prontos, x => pessoa(x.m, `${esc(x.m.tipo)} → ${esc(x.c.alvo)}`))}<button class="btn leve sm" type="button" id="metas" style="margin-top:6px">Mudar as metas do caminho</button></section>
+    <section class="cartao"><span class="rotulo">Prontos para subir de nível</span>${lista(prontos, x => pessoa(x.m, `${esc(x.m.tipo)} → ${esc(x.c.alvo)}`))}<button class="btn leve sm" type="button" id="metas" style="margin-top:6px">Ver as regras do caminho</button></section>
     <section class="cartao"><span class="rotulo">Ativos que não serviram no mês · ${naoServiram.length}</span>${lista(naoServiram.slice(0, 12), m => pessoa(m, esc(m.disponibilidade ? m.disponibilidade.split("·")[0].trim() : "sem disponibilidade cadastrada")))}${naoServiram.length > 12 ? `<p class="nota">E mais ${naoServiram.length - 12}.</p>` : ""}</section></div>`;
 }
 function ligarRelatorio(root) {
   $$("[data-mesrel]", root).forEach(b => b.onclick = () => { S.mesRel = b.dataset.mesrel; render(); });
   $("#mandaRel", root).onclick = () => partilhar(S._resumoMes);
-  $("#metas", root).onclick = mudarMetas;
+  $("#metas", root).onclick = () => abrirFolha("Regras para subir de nível", `<div class="form">${Object.entries(REGRAS_TXT).map(([n, t]) => `<p><b>${n}:</b> ${t}</p>`).join("")}<p class="nota">Quem decide e promove é sempre a coordenação.</p></div>`);
 }
 
 /* ---------- Agenda do grupo ---------- */
