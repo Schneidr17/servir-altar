@@ -66,7 +66,7 @@ const VERSOS = [
 ];
 
 /* ---------- Constantes ---------- */
-const VERSAO = "11 de dezembro de 2026";
+const VERSAO = "11 de dezembro de 2026 (2)";
 const FUNCOES = ["Cerimoniário", "Credência"];
 // Missas mais solenes: dois cerimoniários, turíbulo, naveta, credência, sineteiro e acólito
 const FUNCOES_SOLENE = ["Cerimoniário 1", "Cerimoniário 2", "Turíbulo", "Naveta", "Credência", "Sineteiro", "Acólito"];

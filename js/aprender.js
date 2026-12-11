@@ -52,7 +52,7 @@ const APRENDER = {
     ["Andar no altar", "Devagar, com calma e sem correr. Quem serve no altar ajuda o povo a rezar."]
   ]
 };
-const ABAS_APRENDER = [["checklist", "Checklist"], ["objetos", "Objetos"], ["missa", "Partes da missa"], ["funcoes", "Funções"], ["cores", "Cores e gestos"], ["quiz", "Quiz"]];
+const ABAS_APRENDER = [["preparo", "Preparo"], ["checklist", "Checklist"], ["oracoes", "Orações"], ["objetos", "Objetos"], ["missal", "Missal"], ["missa", "Partes da missa"], ["funcoes", "Funções"], ["cores", "Cores e gestos"], ["quiz", "Quiz"]];
 let secaoAprender = "objetos", Q = null;
 const embaralha = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 function opcoes(certa, todas) { return embaralha([certa, ...embaralha(todas.filter(x => x !== certa)).slice(0, 3)]); }
@@ -68,6 +68,9 @@ function montarQuiz() {
 function vAprender() {
   const A = APRENDER;
   let corpo = "";
+  if (secaoAprender === "preparo") corpo = vPreparo();
+  if (secaoAprender === "oracoes") corpo = vOracoes();
+  if (secaoAprender === "missal") corpo = vMissal();
   if (secaoAprender === "checklist") corpo = `<p class="nota">O que cada função confere na sacristia antes da missa. Na sua escala, toque em “Checklist” para ir marcando.</p>${vChecklistAprender()}`;
   if (secaoAprender === "objetos") corpo = `<section class="cartao" style="padding-block:4px">${A.objetos.map(([n, d, dica]) => `<div class="verbete"><b>${esc(n)}</b><span class="meta">${esc(d)}</span>${dica ? `<span class="nota">💡 ${esc(dica)}</span>` : ""}</div>`).join("")}</section>`;
   if (secaoAprender === "missa") corpo = A.partes.map(([t, itens, servidor], k) => `<section class="cartao"><span class="rotulo">${k + 1}. ${esc(t)}</span>${itens.map((x, i) => `<div class="parte"><span class="n">${i + 1}</span><span>${esc(x)}</span></div>`).join("")}<span class="parte servidor" style="display:block;border:0">${IC.cruz.replace("<svg", '<svg style="width:14px;height:14px;vertical-align:-2px"')} ${esc(servidor)}</span></section>`).join("");
@@ -111,4 +114,48 @@ function ligarAprender(root) {
     if (Q.i >= Q.qs.length) { if (Q.acertos > Number(ls("quiz_recorde") || 0)) lsSet("quiz_recorde", String(Q.acertos)); if (Q.acertos >= 9) setTimeout(confete, 150); }
     render();
   };
+}
+
+
+/* ---------- Mais conteúdo do Aprender: orações, preparo do coroinha e como marcar o missal ---------- */
+// Orações tradicionais da Igreja (domínio público) e orações curtas do serviço no altar
+const ORACOES = [
+  ["Pai-Nosso", "Pai nosso que estais nos céus, santificado seja o vosso nome; venha a nós o vosso Reino; seja feita a vossa vontade, assim na terra como no céu. O pão nosso de cada dia nos dai hoje; perdoai-nos as nossas ofensas, assim como nós perdoamos a quem nos tem ofendido; e não nos deixeis cair em tentação, mas livrai-nos do mal. Amém."],
+  ["Ave-Maria", "Ave, Maria, cheia de graça, o Senhor é convosco; bendita sois vós entre as mulheres, e bendito é o fruto do vosso ventre, Jesus. Santa Maria, Mãe de Deus, rogai por nós, pecadores, agora e na hora de nossa morte. Amém."],
+  ["Glória ao Pai", "Glória ao Pai, ao Filho e ao Espírito Santo. Como era no princípio, agora e sempre. Amém."],
+  ["Santo Anjo", "Santo Anjo do Senhor, meu zeloso guardador, se a ti me confiou a piedade divina, sempre me rege, me guarda, me governa e me ilumina. Amém."],
+  ["Antes de servir", "Senhor Jesus, vou servir agora no teu altar. Dá-me um coração atento, mãos cuidadosas e silêncio para rezar. Que eu sirva por amor a Ti. Amém."],
+  ["Depois de servir", "Obrigado, Senhor, por me deixar servir no teu altar. Perdoa minhas distrações e ajuda-me a ser melhor na próxima Missa. Amém."],
+  ["A São Tarcísio", "São Tarcísio, que amaste tanto Jesus na Eucaristia, ensina-me a servir com respeito, coragem e fé. Rogai por nós. Amém."]
+];
+const JACULATORIAS = ["Jesus, eu confio em Vós.", "Senhor, aumentai a minha fé.", "Jesus Eucarístico, eu vos adoro.", "Maria, minha Mãe, ajudai-me a dizer sim a Deus.", "São Tarcísio, rogai por nós.", "Senhor, fazei de mim um bom coroinha."];
+// O preparo do coroinha, em quatro momentos (resumo do checklist completo do coroinha)
+const PREPARO = [
+  ["Antes de chegar à igreja", ["Chegar no horário combinado", "Roupa adequada, limpo e bem apresentado", "Deixar a brincadeira para depois", "Lembrar que a igreja é casa de oração", "Preparar o coração para participar da Missa"]],
+  ["Na sacristia", ["Cumprimentar com educação e falar baixo", "Perguntar qual será a sua função", "Vestir a túnica com cuidado", "Ouvir as orientações do coordenador", "Não brincar com objetos, vestes ou materiais da celebração", "Estar pronto antes do início da Missa"]],
+  ["No altar", ["Silêncio durante a celebração", "Mãos juntas ou bem posicionadas", "Não conversar nem rir com os outros", "Caminhar com calma; sentar e levantar nos momentos certos", "Fazer reverência com respeito", "Prestar atenção ao padre e ao coordenador"]],
+  ["Depois da Missa", ["Sair com calma e voltar à sacristia sem bagunça", "Tirar e guardar a túnica no lugar certo", "Ajudar a organizar o que foi usado", "Agradecer ao padre ou ao coordenador", "Agradecer a Deus por ter servido"]]
+];
+// Páginas do Missal Romano (Brasil, 3ª edição típica, 2023). Confira sempre no livro: a numeração é da edição usada pela paróquia.
+const MISSAL = [
+  ["Sempre", [["Ordinário da Missa", "429"], ["Oração Eucarística I (Cânon Romano)", "523"], ["Oração Eucarística II", "536"], ["Oração Eucarística III", "545"], ["Oração Eucarística IV", "554"], ["Prefácios dos domingos do Tempo Comum", "474"], ["Bênção e aspersão da água", "1224"]]],
+  ["Natal do Senhor (25/12)", [["Missa da Vigília (24 à tarde)", "126"], ["Missa da Noite", "128"], ["Missa da Aurora", "130"], ["Missa do Dia", "132"], ["Prefácios do Natal I, II e III", "455-457"], ["Bênção solene: no fim de cada Missa", "127, 129, 131, 133"], ["Na Oração Eucarística I, o “Em comunhão” próprio do Natal", "525"]]],
+  ["Sagrada Família", [["Próprio da Missa", "134"], ["Prefácio do Natal", "455-457"]]],
+  ["Santa Maria, Mãe de Deus (1º/1)", [["Próprio da Missa", "138"], ["Prefácio da Virgem Maria I", "493"], ["Bênção solene", "139"]]],
+  ["Imaculada Conceição (8/12) · padroeira", [["Próprio da Missa", "871"], ["Prefácio próprio da Imaculada", "873"], ["Depois da comunhão", "874"]]],
+  ["Missas de Nossa Senhora", [["Comum da Bem-aventurada Virgem Maria", "892"], ["Prefácios da Virgem Maria I a V", "493-497"]]],
+  ["Cristo Rei do Universo", [["Próprio da Missa", "425"], ["Prefácio próprio de Cristo Rei", "426"]]],
+  ["Advento", [["Prefácios do Advento", "452-454"], ["24 de dezembro, Missa da manhã", "124"]]]
+];
+function vOracoes() {
+  return `<section class="cartao" style="padding-block:4px">${ORACOES.map(([t, o]) => `<div class="verbete"><b>${esc(t)}</b><span class="meta" style="font-family:var(--f-verso);font-size:17px;line-height:1.4">${esc(o)}</span></div>`).join("")}</section>
+    <section class="cartao"><span class="rotulo">Pequenas orações para o dia</span><div class="chips" style="margin-top:10px">${JACULATORIAS.map(j => `<span class="pilula voce" style="font-size:13px;padding:6px 12px">${esc(j)}</span>`).join("")}</div></section>`;
+}
+function vPreparo() {
+  return PREPARO.map(([t, itens], k) => `<section class="cartao"><span class="rotulo">${k + 1}. ${esc(t)}</span>${itens.map(x => `<div class="parte" style="grid-template-columns:22px 1fr"><span style="color:var(--talha)">✓</span><span>${esc(x)}</span></div>`).join("")}</section>`).join("")
+    + `<section class="faixa ouro">${IC.cruz}<div><b>Compromisso do coroinha</b> Servir no altar com amor, respeito e atenção, lembrando que estou diante de Deus.</div></section>`;
+}
+function vMissal() {
+  return `<section class="faixa">${IC.info}<div><b>Para o cerimoniário marcar o missal.</b> Páginas do Missal Romano (Brasil, 2023). Confira sempre no livro antes da Missa. Em dúvida sobre uma celebração, pergunte à coordenação.</div></section>`
+    + MISSAL.map(([t, itens]) => `<section class="cartao"><span class="rotulo">${esc(t)}</span>${itens.map(([n, p]) => `<div class="conta" style="margin-top:8px"><span>${esc(n)}</span><b class="num">p. ${esc(p)}</b></div>`).join("")}</section>`).join("");
 }
