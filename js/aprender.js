@@ -145,7 +145,7 @@ const MISSAL = [
   ["Imaculada Conceição (8/12) · padroeira", [["Próprio da Missa", "871"], ["Prefácio próprio da Imaculada", "873"], ["Depois da comunhão", "874"]]],
   ["Missas de Nossa Senhora", [["Comum da Bem-aventurada Virgem Maria", "892"], ["Prefácios da Virgem Maria I a V", "493-497"]]],
   ["Cristo Rei do Universo", [["Próprio da Missa", "425"], ["Prefácio próprio de Cristo Rei", "426"]]],
-  ["Advento", [["Prefácios do Advento", "452-454"], ["24 de dezembro, Missa da manhã", "124"]]]
+  ["Advento", [["Prefácios do Advento I, IA, II e IIA", "451-454"], ["24 de dezembro, Missa da manhã", "124"]]]
 ];
 function vOracoes() {
   return `<section class="cartao" style="padding-block:4px">${ORACOES.map(([t, o]) => `<div class="verbete"><b>${esc(t)}</b><span class="meta" style="font-family:var(--f-verso);font-size:17px;line-height:1.4">${esc(o)}</span></div>`).join("")}</section>
