@@ -1,5 +1,5 @@
 // Servir ao Altar: guarda o app para abrir mesmo sem internet.
-const CACHE = 'servir-altar-v7';
+const CACHE = 'servir-altar-v8';
 const FILES = ['./', './index.html', './manifest.webmanifest', './js/app.js', './js/dados.js', './js/liturgia.js', './js/aprender.js', './js/extras.js', './js/firebase.js', './img/emblema.jpg', './img/sao-tarcisio.jpg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });

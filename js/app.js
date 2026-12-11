@@ -66,7 +66,7 @@ const VERSOS = [
 ];
 
 /* ---------- Constantes ---------- */
-const VERSAO = "7 de dezembro de 2026";
+const VERSAO = "11 de dezembro de 2026";
 const FUNCOES = ["Cerimoniário", "Credência"];
 // Missas mais solenes: dois cerimoniários, turíbulo, naveta, credência, sineteiro e acólito
 const FUNCOES_SOLENE = ["Cerimoniário 1", "Cerimoniário 2", "Turíbulo", "Naveta", "Credência", "Sineteiro", "Acólito"];
@@ -1320,10 +1320,12 @@ function vReunioes() {
     <p class="nota">Por enquanto só a coordenação vê as pautas. Depois liberamos para todos.</p>
     ${prox.length ? `<span class="rotulo">Próximas</span><div class="lista">${prox.map(card).join("")}</div>` : ""}
     ${antes.length ? `<span class="rotulo">Anteriores</span><div class="lista">${antes.map(card).join("")}</div>` : ""}
+    ${cartaoFormacao()}
     ${lista.length ? "" : '<div class="vazio"><b>Nenhuma reunião ainda</b>Toque em “Nova reunião” para montar a pauta da primeira.</div>'}</div>`;
 }
 function ligarReunioes(root) {
   $("#novaReu", root).onclick = () => formReuniao();
+  $$("[data-tema]", root).forEach(b => b.onclick = () => { const [tema, , pauta] = TEMAS_FORMACAO[Number(b.dataset.tema)]; formReuniao(null, { tema, pauta: pauta.join(String.fromCharCode(10)) }); });
   $$("[data-reuniao]", root).forEach(b => b.onclick = () => verReuniao(S.reunioes.find(r => r.id === b.dataset.reuniao)));
 }
 const msgPauta = r => `📋 *Reunião dos Acólitos e Coroinhas*\n${cap(dataLonga(r.data))}${r.hora ? " às " + H(r.hora) : ""}${r.local ? " · " + r.local : ""}\n${r.tema ? "\n*" + r.tema + "*\n" : ""}\n*Pauta*\n${(r.pauta || "").split("\n").filter(Boolean).map((x, i) => `${i + 1}. ${x}`).join("\n")}\n\nContamos com você! 🙏`;
@@ -1344,8 +1346,8 @@ function verReuniao(r) {
     c.querySelector("#delReu").onclick = async () => { const copia = semId(r); if (await apagar("reunioes", r.id)) { fecharFolha(); toast("Reunião excluída.", { rotulo: "Desfazer", fn: () => gravar("reunioes", r.id, copia) }); } };
   });
 }
-function formReuniao(r) {
-  const v = r || { data: hoje(), hora: "15:00", local: "Matriz" };
+function formReuniao(r, modelo) {
+  const v = r || { data: hoje(), hora: "15:00", local: "Matriz", ...(modelo || {}) };
   abrirFolha(r ? "Editar reunião" : "Nova reunião", `<form class="form" id="freu">
     <label class="campo">Tema<input type="text" id="re_tema" value="${esc(v.tema || "")}" placeholder="Ex.: Preparação para o Natal"></label>
     <div class="dois"><label class="campo">Data${campoData("re_data", v.data)}</label><label class="campo">Horário<input type="time" id="re_hora" value="${esc(v.hora || "")}"></label></div>

@@ -196,3 +196,32 @@ function abrirChecklist(e, idx) {
 function vChecklistAprender() {
   return Object.entries(CHECKLIST).map(([fn, itens]) => `<section class="cartao"><span class="rotulo">${esc(fn)}</span>${itens.map(x => `<div class="parte" style="grid-template-columns:22px 1fr"><span style="color:var(--talha)">✓</span><span>${esc(x)}</span></div>`).join("")}</section>`).join("");
 }
+
+
+/* ---------- Formação: temas prontos para reuniões e documentos da coordenação ---------- */
+// Baseado no "Plano de formação para novos coroinhas" e no modelo de encontro em 5 passos do guia do coordenador
+const TEMAS_FORMACAO = [
+  ["O que é ser coroinha", "Entender a missão de servir no altar como gesto de fé, respeito e amor a Deus.", ["Acolhida", "Oração inicial", "O altar é lugar sagrado; a Missa se vive com respeito", "O coroinha serve a Deus e ajuda a comunidade", "Atividade: cada um responde “Por que eu quero ser coroinha?”", "Revisão final: servir é uma atitude importante"]],
+  ["Postura, silêncio e reverência", "Aprender a se comportar na igreja, na sacristia e durante a celebração.", ["Acolhida", "Oração inicial", "Chegar no horário, falar baixo, caminhar com calma", "Sentar, levantar e ajoelhar com atenção; mãos bem posicionadas", "Atividade: treino de entrada em silêncio, caminhada até o altar e retorno", "Revisão final: o silêncio também é uma forma de oração"]],
+  ["Objetos litúrgicos essenciais", "Reconhecer os principais objetos usados na Santa Missa e cuidar deles.", ["Acolhida", "Oração inicial", "Cálice, patena, galhetas, corporal, sanguíneo, missal, velas, cruz processional, ambão e lavabo", "Mostrar um objeto por vez: nome, função e cuidado", "Atividade: identificar os objetos nos cartões ilustrados", "Revisão final: quem conhece os objetos serve com mais segurança"]],
+  ["Partes da Santa Missa", "Compreender a sequência da celebração e saber em que momento está servindo.", ["Acolhida", "Oração inicial", "Ritos iniciais, Liturgia da Palavra, Liturgia Eucarística, Comunhão e Ritos finais", "O que o coroinha faz em cada parte", "Atividade: organizar os cartões na ordem correta da Missa", "Revisão final: entender a Missa ajuda a servir melhor"]],
+  ["Funções do coroinha na prática", "Conhecer as funções e treinar cada uma com calma.", ["Acolhida", "Oração inicial", "Procissão de entrada, cruz, velas, missal, lavabo e ofertório", "Observar os sinais do padre e retornar à sacristia com ordem", "Atividade: distribuir funções e simular os momentos principais", "Revisão final: servir bem é fazer cada função com atenção e amor"]],
+  ["Ensaio geral e revisão", "Revisar o que foi aprendido e simular a Missa antes de servir.", ["Acolhida", "Oração inicial", "Revisar entrada e saída, postura, silêncio, lugares no presbitério e funções", "Simular a Missa por partes: entrada, Liturgia da Palavra, ofertório, lavabo e comunhão", "Correção com caridade: corrigir com calma e mostrar como melhorar", "Revisão final e orientações para a próxima Missa"]],
+  ["Missa solene: turíbulo, naveta e sineta", "Preparar a equipe das missas solenes: cerimoniários, turíbulo, naveta, sineteiro e acólito.", ["Acolhida", "Oração inicial", "Quando se usa incenso e o que ele significa", "Cuidados com o carvão e o turíbulo; o que a naveta oferece ao padre", "A sineta: pouco antes da consagração e nas elevações", "Atividade: ensaio da entrada solene e da incensação", "Revisão final"]]
+];
+const DOCS_FORMACAO = [
+  ["Plano de formação para novos coroinhas", "plano_de_formacao_para_novos_coroinhas.pdf"],
+  ["Guia rápido do coordenador", "Guia_Rapido_do_Coordenador_de_Coroinhas_A4.pdf"],
+  ["Checklist completo do coroinha", "checklist-completo-do-coroinha.pdf"],
+  ["Guia de orações do coroinha", "Guia_de_Oracoes_do_Coroinha.pdf"],
+  ["+100 cartões ilustrados", "cartoes-ilustrados.pdf"],
+  ["Missal Romano (Brasil) 2023", "missal-romano-2023.pdf"]
+];
+function cartaoFormacao() {
+  return `<section class="cartao"><span class="rotulo">Temas para as próximas reuniões</span>
+    <p class="nota" style="margin-top:4px">Do plano de formação, no modelo de 5 passos: acolhida, oração, tema, prática e revisão. Toque para montar a reunião com a pauta pronta.</p>
+    <div class="pend-lista">${TEMAS_FORMACAO.map(([t, o], i) => `<button type="button" class="pend-item" data-tema="${i}"><span class="ic ouro">${IC.livro}</span><span class="txt"><b>${i + 1}. ${esc(t)}</b><span class="meta">${esc(o)}</span></span></button>`).join("")}</div></section>
+  <section class="cartao"><span class="rotulo">Documentos da coordenação</span>
+    <p class="nota" style="margin-top:4px">Ficam no repositório privado do GitHub. Para abrir, entre com a conta Schneidr17.</p>
+    <div class="pend-lista">${DOCS_FORMACAO.map(([t, f]) => `<a class="pend-item" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/Schneidr17/servir-altar-dados/blob/main/formacao/${encodeURIComponent(f)}"><span class="ic azul">${IC.baixar}</span><span class="txt"><b>${esc(t)}</b><span class="meta">PDF</span></span></a>`).join("")}</div></section>`;
+}
