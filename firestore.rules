@@ -23,7 +23,7 @@ service cloud.firestore {
         (request.resource.data.papel == 'coordenacao' && getAfter(dono()).data.uid == request.auth.uid));
       allow update: if coord() ||
         (logado() && request.auth.uid == uid && request.resource.data.papel == 'coordenacao' && getAfter(dono()).data.uid == request.auth.uid);
-      allow delete: if coord();
+      allow delete: if coord() || (logado() && request.auth.uid == uid && resource.data.papel != 'coordenacao');
     }
 
     // Ficha de inscrição: a pessoa preenche a própria enquanto aguarda aprovação
@@ -32,6 +32,7 @@ service cloud.firestore {
       allow create, update: if logado() && request.auth.uid == uid && request.resource.data.status == 'pendente'
         && (resource == null || resource.data.status == 'pendente');
       allow update, delete: if coord();
+      allow delete: if logado() && request.auth.uid == uid;
     }
 
     // O que todos os aprovados veem

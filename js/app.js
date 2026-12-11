@@ -362,7 +362,7 @@ function render() {
     return;
   }
   $("nav.abas").hidden = false;
-  const tabsOk = [...abasDisponiveis().map(t => t[0]), "ajustes", "pastoral", "perfil"];
+  const tabsOk = [...abasDisponiveis().map(t => t[0]), "ajustes", "pastoral", "perfil", "privacidade"];
   if (!tabsOk.includes(S.tab)) S.tab = "inicio";
   renderAbas();
   const app = $("#app"), y = window.scrollY;
@@ -1614,7 +1614,8 @@ VISTAS.ajustes = () => {
       ${S.modo !== "claude" && !instalado() ? item(IC.instalar, "Instalar no celular", "Ganha ícone na tela inicial e abre sem internet.", `<button class="btn sm primario" type="button" id="aInst">Instalar</button>`) : ""}
     </section>
     <section class="cartao grupo-ajustes" aria-label="Dados do app">
-      ${S.modo === "firebase" ? item(IC.pessoa, "Minha conta", esc((Fb.auth() && Fb.auth().currentUser && Fb.auth().currentUser.email) || "") + (S.coord ? " · coordenação" : " · servidor"), `<button class="btn sm" type="button" id="aSenha">Trocar senha</button>`) + item(IC.sair, "Sair da conta", "Para entrar com outra conta neste aparelho.", `<button class="btn sm perigo" type="button" id="aSairConta">Sair</button>`) : ""}
+      ${S.modo === "firebase" ? item(IC.pessoa, "Minha conta", esc((Fb.auth() && Fb.auth().currentUser && Fb.auth().currentUser.email) || "") + (S.coord ? " · coordenação" : " · servidor"), `<button class="btn sm" type="button" id="aSenha">Trocar senha</button>`) + item(IC.sair, "Sair da conta", "Para entrar com outra conta neste aparelho.", `<button class="btn sm perigo" type="button" id="aSairConta">Sair</button>`) + item(IC.lixo || IC.sair, "Excluir minha conta", "Apaga sua conta e sua ficha de inscrição.", `<button class="btn sm perigo" type="button" id="aExcluirConta">Excluir</button>`) : ""}
+      ${item(IC.info, "Privacidade", "Que dados o app guarda e por quê.", '<button class="btn sm" type="button" data-ir="privacidade">Ler</button>')}
       ${S.modo === "exemplo" && typeof Fb !== "undefined" && Fb.ativo() ? item(IC.pessoa, "Entrar com minha conta", "Use seu e-mail e senha para ver o grupo de verdade.", `<button class="btn sm primario" type="button" id="aConta">Entrar</button>`) : ""}
       ${S.modo === "firebase" ? "" : item(IC.nuvem, "Dados do app", esc(modoTxt) + (S.sync ? "<br>" + esc(textoStatus()) : ""), S.sync ? `<button class="btn sm" type="button" id="aSync">Atualizar</button>` : "")}
       ${S.modo === "exemplo" && !(typeof Fb !== "undefined" && Fb.ativo()) ? item(IC.chave, "Tenho o código do grupo", "Para servidores e responsáveis verem a escala de verdade.", `<button class="btn sm primario" type="button" id="aGrupo">Entrar</button>`) + item(IC.chave, "Sou da coordenação", "Conecte ao GitHub para guardar os dados do grupo.", `<button class="btn sm" type="button" id="aNuvem">Conectar</button>`) + item(IC.gerar, "Recomeçar o exemplo", "Volta os dados fictícios ao início.", `<button class="btn sm" type="button" id="aReset">Recomeçar</button>`) : ""}
@@ -1660,6 +1661,7 @@ LIGAR.ajustes = root => {
   on("aInicio", mudarInicio);
   on("aConta", () => { lsSet("modo", null); iniciarFirebase(); });
   on("aSairConta", () => Fb.sair());
+  on("aExcluirConta", excluirMinhaConta);
   on("aSenha", async () => { try { await Fb.recuperar(Fb.auth().currentUser.email); toast("Mandamos um link para trocar a senha no seu e-mail."); } catch (e) { toast("Não foi possível agora."); } });
   on("aImportar", () => importarDados());
   on("aBackup", () => { const st = S.loja.estado ? S.loja.estado() : { v: 1, t: Date.now(), cols: Object.fromEntries([["membros", S.membros], ["escala", S.escala], ["situacao", S.situacao], ["contribuicoes", Object.values(S.contrib)], ["reunioes", S.reunioes], ["avisos", S.avisos], ["eventos", S.eventos], ["videos", S.videos]].map(([c, l]) => [c, Object.fromEntries(l.map(d => [d.id, semId(d)]))])) }; if (!st) { toast("A cópia de segurança fica disponível no app instalado."); return; } baixar(`servir-ao-altar-${hoje()}.json`, JSON.stringify(st, null, 1), "application/json"); });
@@ -1970,3 +1972,35 @@ LIGAR.perfil = root => {
     img.src = URL.createObjectURL(f);
   };
 };
+
+
+/* ---------- Privacidade e exclusão de conta ---------- */
+VISTAS.privacidade = () => `<div class="vista">
+  <div class="cab"><h2>Privacidade</h2><button class="btn sm" type="button" data-ir="ajustes">${IC.voltar} Voltar</button></div>
+  <section class="cartao texto-legal">
+    <p><b>Quem cuida dos dados:</b> a coordenação dos Acólitos e Coroinhas São Tarcísio, da Paróquia Nossa Senhora da Conceição (Sabará-MG).</p>
+    <p><b>O que guardamos:</b> nome, data de nascimento, telefone, comunidade, nome e telefone do responsável, escalas, presença nas missas e reuniões, contribuições ao caixa do grupo e o e-mail da conta.</p>
+    <p><b>Para quê:</b> só para organizar as escalas, a formação e o caixa do grupo. Não vendemos nem passamos os dados para ninguém, e o app não tem propaganda.</p>
+    <p><b>Quem vê:</b> os dados pessoais (telefone, responsável, endereço, contribuições) só a coordenação vê. Os outros servidores aprovados veem as escalas, os avisos, as fotos e a agenda.</p>
+    <p><b>Menores de idade:</b> a inscrição de quem tem menos de 18 anos deve ser feita com o conhecimento do responsável, cujo nome e telefone ficam na ficha.</p>
+    <p><b>Onde ficam:</b> no Google Firebase (servidores do Google, em São Paulo), protegidos por senha e por regras de acesso.</p>
+    <p><b>Cookies:</b> o app não usa cookies de propaganda nem de rastreamento e não tem estatísticas de uso. Ele guarda neste celular apenas o login e as suas preferências (nome escolhido, foto do perfil, checklist do dia).</p>
+    <p><b>Seus direitos (LGPD):</b> você pode pedir para ver, corrigir ou apagar seus dados. Para apagar a conta, use Ajustes → Excluir minha conta; para o resto, fale com a coordenação.</p>
+    <p class="nota">Atualizado em dezembro de 2026.</p>
+  </section></div>`;
+async function excluirMinhaConta() {
+  const u = Fb.auth() && Fb.auth().currentUser; if (!u) return;
+  if (S.coord) { toast("A conta da coordenação não pode ser excluída por aqui. Passe a coordenação para outra pessoa antes."); return; }
+  if (!confirm("Excluir sua conta para sempre? Sua conta e sua ficha de inscrição serão apagadas e não dá para desfazer. As escalas e presenças já registradas continuam com a coordenação.")) return;
+  try {
+    const db = firebase.firestore();
+    await db.collection("fichas").doc(u.uid).delete().catch(() => {});
+    await db.collection("usuarios").doc(u.uid).delete().catch(() => {});
+    await u.delete();
+    ["minha_foto", "papel_check"].forEach(k => lsSet(k, null));
+    toast("Sua conta foi excluída.");
+  } catch (e) {
+    if (e && e.code === "auth/requires-recent-login") { toast("Por segurança, saia e entre de novo na conta e tente outra vez."); return; }
+    toast("Não deu para excluir agora. Tente de novo.");
+  }
+}
