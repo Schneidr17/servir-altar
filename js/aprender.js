@@ -94,7 +94,7 @@ function vAprender() {
   if (secaoAprender === "missal") corpo = vMissal();
   if (secaoAprender === "checklist") corpo = vCheckPapel() + `<details class="cartao"><summary class="rotulo" style="cursor:pointer">Ver o checklist de cada função na sacristia</summary>${vChecklistAprender()}</details>`;
   if (secaoAprender === "checklist-velho") corpo = `<p class="nota">O que cada função confere na sacristia antes da missa. Na sua escala, toque em “Checklist” para ir marcando.</p>${vChecklistAprender()}`;
-  if (secaoAprender === "objetos") corpo = `<section class="cartao" style="padding-block:4px">${A.objetos.map(([n, d, dica]) => `<div class="verbete"><b>${esc(n)}</b><span class="meta">${esc(d)}</span>${dica ? `<span class="nota">💡 ${esc(dica)}</span>` : ""}</div>`).join("")}</section>`;
+  if (secaoAprender === "objetos") corpo = `<section class="cartao" style="padding-block:4px">${A.objetos.map(([n, d, dica]) => `<div class="verbete">${FOTOS_OBJ[n] ? `<button type="button" class="zoom-img foto-obj" data-zoom="${FOTO_BASE}${FOTOS_OBJ[n].split("/").pop()}?width=1200"><img src="${FOTO_BASE}${FOTOS_OBJ[n].split("/").pop()}?width=500" alt="${esc(n)}" loading="lazy"></button>` : ""}<b>${esc(n)}</b><span class="meta">${esc(d)}</span>${dica ? `<span class="nota">💡 ${esc(dica)}</span>` : ""}</div>`).join("")}<p class="nota" style="padding:10px 0">Fotos: Wikimedia Commons (domínio público e licenças livres CC). Toque na foto para ampliar.</p></section>`;
   if (secaoAprender === "missa") corpo = A.partes.map(([t, itens, servidor], k) => `<section class="cartao"><span class="rotulo">${k + 1}. ${esc(t)}</span>${itens.map((x, i) => `<div class="parte"><span class="n">${i + 1}</span><span>${esc(x)}</span></div>`).join("")}<span class="parte servidor" style="display:block;border:0">${IC.cruz.replace("<svg", '<svg style="width:14px;height:14px;vertical-align:-2px"')} ${esc(servidor)}</span></section>`).join("");
   if (secaoAprender === "funcoes") corpo = `<section class="cartao" style="padding-block:4px">${A.funcoes.map(([n, d]) => `<div class="verbete"><b>${esc(n)}</b><span class="meta">${esc(d)}</span></div>`).join("")}</section>`;
   if (secaoAprender === "cores") {
@@ -124,6 +124,7 @@ function vAprender() {
     ${corpo}</div>`;
 }
 function ligarAprender(root) {
+  $$("[data-zoom]", root).forEach(b => b.onclick = () => abrirZoom(b.dataset.zoom, b.querySelector("img")?.alt || ""));
   if (secaoAprender === "checklist") ligarCheckPapel(root);
   $$("[data-ap]", root).forEach(b => b.onclick = () => { secaoAprender = b.dataset.ap; S.animar = true; render(); });
   const c = $("#qComeca", root); if (c) c.onclick = () => { Q = montarQuiz(); render(); };
@@ -147,6 +148,7 @@ const ORACOES = [
   ["Ave-Maria", "Ave, Maria, cheia de graça, o Senhor é convosco; bendita sois vós entre as mulheres, e bendito é o fruto do vosso ventre, Jesus. Santa Maria, Mãe de Deus, rogai por nós, pecadores, agora e na hora de nossa morte. Amém."],
   ["Glória ao Pai", "Glória ao Pai, ao Filho e ao Espírito Santo. Como era no princípio, agora e sempre. Amém."],
   ["Santo Anjo", "Santo Anjo do Senhor, meu zeloso guardador, se a ti me confiou a piedade divina, sempre me rege, me guarda, me governa e me ilumina. Amém."],
+  ["Vinde, Espírito Santo", "Vinde, Espírito Santo, enchei os corações dos vossos fiéis e acendei neles o fogo do vosso amor. Enviai o vosso Espírito e tudo será criado, e renovareis a face da terra. Oremos: Ó Deus, que instruístes os corações dos vossos fiéis com a luz do Espírito Santo, concedei-nos que, no mesmo Espírito, saibamos o que é reto e gozemos sempre da sua consolação. Por Cristo, Senhor nosso. Amém."],
   ["Antes de servir", "Senhor Jesus, vou servir agora no teu altar. Dá-me um coração atento, mãos cuidadosas e silêncio para rezar. Que eu sirva por amor a Ti. Amém."],
   ["Depois de servir", "Obrigado, Senhor, por me deixar servir no teu altar. Perdoa minhas distrações e ajuda-me a ser melhor na próxima Missa. Amém."],
   ["A São Tarcísio", "São Tarcísio, que amaste tanto Jesus na Eucaristia, ensina-me a servir com respeito, coragem e fé. Rogai por nós. Amém."]
@@ -160,6 +162,11 @@ const PREPARO = [
   ["Depois da Missa", ["Sair com calma e voltar à sacristia sem bagunça", "Tirar e guardar a túnica no lugar certo", "Ajudar a organizar o que foi usado", "Agradecer ao padre ou ao coordenador", "Agradecer a Deus por ter servido"]]
 ];
 // Páginas do Missal Romano (Brasil, 3ª edição típica, 2023). Confira sempre no livro: a numeração é da edição usada pela paróquia.
+const TRECHO = n => `https://github.com/Schneidr17/servir-altar-dados/blob/main/formacao/missal/${n}.pdf`;
+const TRECHOS_MISSAL = {"Sempre": [["Ordinário da Missa", "ordinario"], ["Oração Eucarística I", "oe1"], ["II", "oe2"], ["III", "oe3"], ["IV", "oe4"], ["Aspersão", "aspersao"]],
+  "Natal do Senhor (25/12)": [["Missas do Natal", "natal"], ["Prefácios do Natal", "prefacios-natal"]], "Sagrada Família": [["Missa", "sagrada-familia"]],
+  "Santa Maria, Mãe de Deus (1º/1)": [["Missa", "mae-de-deus"]], "Imaculada Conceição (8/12) · padroeira": [["Missa", "imaculada"]],
+  "Missas de Nossa Senhora": [["Comum de Nossa Senhora", "comum-maria"], ["Prefácios", "prefacios-maria"]], "Cristo Rei do Universo": [["Missa", "cristo-rei"]], "Advento": [["Prefácios", "prefacios-advento"]]};
 const MISSAL = [
   ["Sempre", [["Ordinário da Missa", "429"], ["Oração Eucarística I (Cânon Romano)", "523"], ["Oração Eucarística II", "536"], ["Oração Eucarística III", "545"], ["Oração Eucarística IV", "554"], ["Prefácios dos domingos do Tempo Comum", "474"], ["Bênção e aspersão da água", "1224"]]],
   ["Natal do Senhor (25/12)", [["Missa da Vigília (24 à tarde)", "126"], ["Missa da Noite", "128"], ["Missa da Aurora", "130"], ["Missa do Dia", "132"], ["Prefácios do Natal I, II e III", "455-457"], ["Bênção solene: no fim de cada Missa", "127, 129, 131, 133"], ["Na Oração Eucarística I, o “Em comunhão” próprio do Natal", "525"]]],
@@ -180,7 +187,8 @@ function vPreparo() {
 }
 function vMissal() {
   return `<section class="faixa">${IC.info}<div><b>Para o cerimoniário marcar o missal.</b> Páginas do Missal Romano (Brasil, 2023). Confira sempre no livro antes da Missa. Em dúvida sobre uma celebração, pergunte à coordenação.</div></section>`
-    + MISSAL.map(([t, itens]) => `<section class="cartao"><span class="rotulo">${esc(t)}</span>${itens.map(([n, p]) => `<div class="conta" style="margin-top:8px"><span>${esc(n)}</span><b class="num">p. ${esc(p)}</b></div>`).join("")}</section>`).join("");
+    + MISSAL.map(([t, itens]) => `<section class="cartao"><span class="rotulo">${esc(t)}</span>${itens.map(([n, p]) => `<div class="conta" style="margin-top:8px"><span>${esc(n)}</span><b class="num">p. ${esc(p)}</b></div>`).join("")}${TRECHOS_MISSAL[t] ? `<div class="chips" style="margin-top:12px">${TRECHOS_MISSAL[t].map(([r, f]) => `<a class="chip" href="${TRECHO(f)}" target="_blank" rel="noopener">📖 ${esc(r)}</a>`).join("")}</div>` : ""}</section>`).join("")
+    + `<section class="cartao"><span class="rotulo">Missal completo</span><p class="meta" style="margin-top:6px">O livro inteiro é pesado (cerca de 100 MB). Prefira os trechos acima, que abrem rápido.</p><div class="chips" style="margin-top:10px"><a class="chip" href="https://github.com/Schneidr17/servir-altar-dados/blob/main/formacao/missal-romano-2023.pdf" target="_blank" rel="noopener">📕 Abrir o Missal completo</a></div></section>`;
 }
 
 
@@ -246,14 +254,15 @@ function vTempos() {
   const atual = L.tempo === "Tempo do Natal" ? "Natal" : L.tempo === "Tempo Pascal" ? "Páscoa" : L.tempo === "Semana Santa" ? "Quaresma" : L.tempo;
   return `<section class="cartao" style="display:flex;flex-direction:column;align-items:center;gap:12px">
       <span class="rotulo">O ano litúrgico</span>
-      <div class="roda" style="background:conic-gradient(${fatias})"><div class="roda-centro"><b>${esc(L.tempo)}</b><span>hoje · ${esc(L.corNome)}</span></div></div>
+      <button type="button" class="zoom-img" data-zoom="img/ano-liturgico.jpg" aria-label="Ampliar a roda do ano litúrgico"><img src="img/ano-liturgico.jpg" alt="Roda do ano litúrgico: ciclo do Natal, ciclo da Páscoa e Tempo Comum" loading="lazy"></button>
+      <span class="nota">Toque na imagem para ampliar. Hoje: <b>${esc(L.tempo)}</b> · ${esc(L.corNome)}</span>
       <p class="nota" style="text-align:center">O ano da Igreja começa no 1º Domingo do Advento. Ele tem dois grandes ciclos, o do <b>Natal</b> e o da <b>Páscoa</b>, e o <b>Tempo Comum</b> entre eles. No centro de tudo está o Mistério Pascal de Jesus, que celebramos em cada Eucaristia.</p></section>
     <section class="cartao" style="padding-block:4px">${TEMPOS_ANO.map(([n, c, , d]) => `<div class="verbete" style="flex-direction:row;gap:12px;align-items:flex-start"><span class="pinta ${c === "branco" ? "branco" : ""}" style="--lit:${HEX_COR[c]};width:22px;height:22px;margin-top:2px"></span><span><b>${esc(n)}${n === atual ? ' <span class="pilula voce">Agora</span>' : ""}</b><br><span class="meta">${esc(d)}</span></span></div>`).join("")}</section>`;
 }
 
 /* ---------- Orações organizadas ---------- */
 const GRUPOS_ORACOES = [
-  ["Orações básicas", ["Pai-Nosso", "Ave-Maria", "Glória ao Pai", "Santo Anjo"]],
+  ["Orações básicas", ["Pai-Nosso", "Ave-Maria", "Glória ao Pai", "Santo Anjo", "Vinde, Espírito Santo"]],
   ["No serviço do altar", ["Antes de servir", "Depois de servir"]],
   ["Nosso padroeiro", ["A São Tarcísio"]]
 ];
@@ -261,4 +270,36 @@ function vOracoes2() {
   const por = Object.fromEntries(ORACOES);
   return GRUPOS_ORACOES.map(([g, nomes]) => `<section class="cartao" style="padding-block:4px"><div class="verbete"><span class="rotulo">${esc(g)}</span></div>${nomes.map(n => `<details class="verbete oracao"><summary><b>${esc(n)}</b></summary><p style="font-family:var(--f-verso);font-size:18px;line-height:1.45;margin-top:6px">${esc(por[n])}</p></details>`).join("")}</section>`).join("")
     + `<section class="cartao"><span class="rotulo">Pequenas orações para o dia</span><div class="chips" style="margin-top:10px">${JACULATORIAS.map(j => `<span class="pilula voce" style="font-size:13px;padding:6px 12px">${esc(j)}</span>`).join("")}</div></section>`;
+}
+
+
+/* ---------- Fotos dos objetos (Wikimedia Commons) e visualizador com zoom ---------- */
+const FOTO_BASE = "https://commons.wikimedia.org/wiki/Special:FilePath/";
+const FOTOS_OBJ = {
+  "Cálice": "6/6a/Liturgical_vessel_Chalice_%2CPaten_%2CCiborium_Cruets_and_Bible.jpg",
+  "Patena": "8/80/Paten_MET_sf1987-442-1s3.jpg",
+  "Âmbula (cibório)": "a/ae/Ciborium_MET_DP168800-01.jpg",
+  "Galhetas": "0/02/Holy_water_and_wine_for_Mass.jpg",
+  "Lavabo": "1/11/Ewer%2C_or_lavabo.JPG",
+  "Corporal": "e/eb/Korporale_in_cruce_salus_%281%29.jpg",
+  "Missal": "b/b9/Missale_Romanum_-_Nat%C3%A9rcia_-_MG_-_1904_-_01.jpg",
+  "Lecionário": "0/03/Lectionary_Cover.JPG",
+  "Turíbulo": "9/9d/Incense_censer_2.jpg",
+  "Naveta": "c/c4/French_-_Incense_Boat_-_Walters_44701_-_Three_Quarter.jpg",
+  "Sineta": "7/71/Catholic_Picture_Dictionary_%28Pfeiffer%29_-_Altar_bell.jpg",
+  "Credência": "9/97/Credence_table.jpg",
+  "Círio Pascal": "2/2f/Paschal_candle01.JPG",
+  "Teca": "a/aa/Pyx_MET_sf32-100-283s2.jpg",
+  "Ostensório": "a/a6/Ostens%C3%B3rio_do_IV_Congresso_Eucar%C3%ADstico_Nacional_%281942%29%2C_Museu_de_Arte_Sacra_de_S%C3%A3o_Paulo.jpg",
+  "Cruz processional": "3/39/Processional_cross_from_Lye_Church%2C_Sweden%2C_now_in_the_Swedish_History_Museum.jpg"
+};
+function abrirZoom(src, alt) {
+  const v = document.createElement("div"); v.className = "zoom-tela"; v.setAttribute("role", "dialog"); v.setAttribute("aria-label", alt || "Imagem ampliada");
+  v.innerHTML = `<button type="button" class="zoom-fecha" aria-label="Fechar">✕</button><div class="zoom-area"><img src="${src}" alt="${esc(alt)}"></div><span class="zoom-dica">Toque duas vezes ou use dois dedos para aproximar</span>`;
+  const img = v.querySelector("img"), area = v.querySelector(".zoom-area"); let z = 1;
+  img.ondblclick = img.onclick = e => { if (e.type === "click" && e.detail < 2) return; z = z === 1 ? 2.5 : 1; img.style.width = z * 100 + "%"; area.classList.toggle("ampliada", z > 1); };
+  const fecha = () => { v.remove(); document.removeEventListener("keydown", esc_); };
+  const esc_ = e => { if (e.key === "Escape") fecha(); };
+  v.querySelector(".zoom-fecha").onclick = fecha; document.addEventListener("keydown", esc_);
+  document.body.appendChild(v);
 }
