@@ -72,8 +72,8 @@ const APRENDER = {
     ["Andar no altar", "Devagar, com calma e sem correr. Quem serve no altar ajuda o povo a rezar."]
   ]
 };
-const ABAS_APRENDER = [["preparo", "Preparo"], ["checklist", "Checklist"], ["oracoes", "Orações"], ["objetos", "Objetos"], ["missal", "Missal"], ["missa", "Partes da missa"], ["funcoes", "Funções"], ["cores", "Cores e gestos"], ["quiz", "Quiz"]];
-let secaoAprender = "objetos", Q = null;
+const ABAS_APRENDER = [["checklist", "Checklist"], ["tempos", "Tempo litúrgico"], ["oracoes", "Orações"], ["preparo", "Preparo"], ["objetos", "Objetos"], ["missal", "Missal"], ["missa", "Partes da missa"], ["funcoes", "Funções"], ["cores", "Cores e gestos"], ["quiz", "Quiz"]];
+let secaoAprender = "checklist", Q = null;
 const embaralha = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 function opcoes(certa, todas) { return embaralha([certa, ...embaralha(todas.filter(x => x !== certa)).slice(0, 3)]); }
 function montarQuiz() {
@@ -89,9 +89,11 @@ function vAprender() {
   const A = APRENDER;
   let corpo = "";
   if (secaoAprender === "preparo") corpo = vPreparo();
-  if (secaoAprender === "oracoes") corpo = vOracoes();
+  if (secaoAprender === "oracoes") corpo = vOracoes2();
+  if (secaoAprender === "tempos") corpo = vTempos();
   if (secaoAprender === "missal") corpo = vMissal();
-  if (secaoAprender === "checklist") corpo = `<p class="nota">O que cada função confere na sacristia antes da missa. Na sua escala, toque em “Checklist” para ir marcando.</p>${vChecklistAprender()}`;
+  if (secaoAprender === "checklist") corpo = vCheckPapel() + `<details class="cartao"><summary class="rotulo" style="cursor:pointer">Ver o checklist de cada função na sacristia</summary>${vChecklistAprender()}</details>`;
+  if (secaoAprender === "checklist-velho") corpo = `<p class="nota">O que cada função confere na sacristia antes da missa. Na sua escala, toque em “Checklist” para ir marcando.</p>${vChecklistAprender()}`;
   if (secaoAprender === "objetos") corpo = `<section class="cartao" style="padding-block:4px">${A.objetos.map(([n, d, dica]) => `<div class="verbete"><b>${esc(n)}</b><span class="meta">${esc(d)}</span>${dica ? `<span class="nota">💡 ${esc(dica)}</span>` : ""}</div>`).join("")}</section>`;
   if (secaoAprender === "missa") corpo = A.partes.map(([t, itens, servidor], k) => `<section class="cartao"><span class="rotulo">${k + 1}. ${esc(t)}</span>${itens.map((x, i) => `<div class="parte"><span class="n">${i + 1}</span><span>${esc(x)}</span></div>`).join("")}<span class="parte servidor" style="display:block;border:0">${IC.cruz.replace("<svg", '<svg style="width:14px;height:14px;vertical-align:-2px"')} ${esc(servidor)}</span></section>`).join("");
   if (secaoAprender === "funcoes") corpo = `<section class="cartao" style="padding-block:4px">${A.funcoes.map(([n, d]) => `<div class="verbete"><b>${esc(n)}</b><span class="meta">${esc(d)}</span></div>`).join("")}</section>`;
@@ -117,11 +119,12 @@ function vAprender() {
   }
   return `<div class="vista"><div class="cab"><h2>Aprender</h2></div>
     <p class="meta">Para servir bem ao altar: o nome de cada coisa, o que acontece em cada parte da missa e o que cada função faz.</p>
-    <div class="chips rola" role="group" aria-label="Assunto">${ABAS_APRENDER.map(([k, l]) => `<button class="chip" type="button" data-ap="${k}" aria-pressed="${secaoAprender === k}">${l}</button>`).join("")}</div>
+    <div class="chips" role="group" aria-label="Assunto">${ABAS_APRENDER.map(([k, l]) => `<button class="chip" type="button" data-ap="${k}" aria-pressed="${secaoAprender === k}">${l}</button>`).join("")}</div>
     ${S.admin ? "" : cartaoMeuCaminho()}
     ${corpo}</div>`;
 }
 function ligarAprender(root) {
+  if (secaoAprender === "checklist") ligarCheckPapel(root);
   $$("[data-ap]", root).forEach(b => b.onclick = () => { secaoAprender = b.dataset.ap; S.animar = true; render(); });
   const c = $("#qComeca", root); if (c) c.onclick = () => { Q = montarQuiz(); render(); };
   $$("[data-op]", root).forEach(b => b.onclick = () => {
@@ -178,4 +181,84 @@ function vPreparo() {
 function vMissal() {
   return `<section class="faixa">${IC.info}<div><b>Para o cerimoniário marcar o missal.</b> Páginas do Missal Romano (Brasil, 2023). Confira sempre no livro antes da Missa. Em dúvida sobre uma celebração, pergunte à coordenação.</div></section>`
     + MISSAL.map(([t, itens]) => `<section class="cartao"><span class="rotulo">${esc(t)}</span>${itens.map(([n, p]) => `<div class="conta" style="margin-top:8px"><span>${esc(n)}</span><b class="num">p. ${esc(p)}</b></div>`).join("")}</section>`).join("");
+}
+
+
+/* ---------- Checklist para marcar, por função (fica salvo neste aparelho) ---------- */
+const CHECK_PAPEIS = {
+  "Coroinha": [
+    ["Antes", ["Chegar no horário combinado", "Rezar um pouco e preparar o coração", "Vestir a túnica limpa e arrumada", "Perguntar ao cerimoniário qual é a minha função"]],
+    ["Na Missa", ["Silêncio e mãos postas", "Sentar, levantar e ajoelhar junto com todos", "Prestar atenção ao cerimoniário", "Fazer minha função com calma"]],
+    ["Depois", ["Voltar à sacristia sem bagunça", "Guardar a túnica dobrada no lugar", "Agradecer a Deus por ter servido"]]
+  ],
+  "Acólito": [
+    ["Antes", ["Rezar e preparar o coração", "Conferir a credência: cálice, patena, pala, corporal e sanguíneo", "Âmbula com hóstias suficientes", "Galhetas com vinho e água", "Jarra, bacia e manustérgio do lavabo", "Velas do altar acesas", "Se for missa solene: carvão aceso e naveta com incenso"]],
+    ["Na Missa", ["Ajudar na preparação das oferendas", "Lavabo com calma", "Recolher os objetos depois da comunhão"]],
+    ["Depois", ["Guardar os objetos com cuidado", "Apagar as velas", "Deixar a credência em ordem"]]
+  ],
+  "Cerimoniário": [
+    ["Oração", ["Rezar e preparar o coração antes de organizar"]],
+    ["Preparar o missal", ["Oração do dia (coleta)", "Ritos iniciais", "Prefácio", "Oração eucarística", "Rito da comunhão", "Bênção solene, se houver", "Outro rito além da Missa, se houver (bênção, procissão, batizado…)", "Conferir todas as páginas marcadas"]],
+    ["Combinar com a equipe", ["Avisar o coral qual será a oração eucarística", "Avisar a equipe de liturgia qual será a oração eucarística", "Combinar com o padre o que muda nesta celebração"]],
+    ["Organizar os servidores", ["Definir a função de cada um", "Quem fica na credência", "Quem toca a sineta", "Turíbulo e naveta, se for missa solene", "Conferir se todos chegaram e estão bem vestidos"]]
+  ]
+};
+let papelCheck = null;
+function vCheckPapel() {
+  const papel = papelCheck || ls("papel_check") || "Coroinha", chave = "ck_" + papel + "_" + hoje();
+  let feito = []; try { feito = JSON.parse(ls(chave) || "[]"); } catch (e) {}
+  const grupos = CHECK_PAPEIS[papel], total = grupos.reduce((s, g) => s + g[1].length, 0);
+  let n = 0;
+  return `<div class="chips" role="group" aria-label="Função">${Object.keys(CHECK_PAPEIS).map(p => `<button class="chip" type="button" data-papel="${p}" aria-pressed="${p === papel}">${p}</button>`).join("")}</div>
+    <section class="cartao"><div class="cab"><span class="rotulo">Checklist de hoje · ${esc(papel)}</span><button class="btn sm leve" type="button" id="ckZera">Recomeçar</button></div>
+      <div class="quiz-barra" style="margin:10px 0"><i style="width:${Math.round(feito.length / total * 100)}%"></i></div>
+      ${grupos.map(([g, itens]) => `<span class="rotulo" style="margin-top:10px">${esc(g)}</span><div class="checklist" style="margin-top:6px">${itens.map(x => { const i = n++; return `<button type="button" class="item-check ${feito.includes(i) ? "ok" : ""}" data-ckp="${i}"><span class="caixa-ck">${feito.includes(i) ? IC.check : ""}</span>${esc(x)}</button>`; }).join("")}</div>`).join("")}
+      <p class="nota" style="margin-top:10px">${feito.length === total ? "Tudo pronto. Bom serviço! 🙏" : `${feito.length} de ${total} conferidos. Fica salvo neste celular até amanhã.`}</p></section>`;
+}
+function ligarCheckPapel(root) {
+  const papel = papelCheck || ls("papel_check") || "Coroinha", chave = "ck_" + papel + "_" + hoje();
+  $$("[data-papel]", root).forEach(b => b.onclick = () => { papelCheck = b.dataset.papel; lsSet("papel_check", papelCheck); render(); });
+  $$("[data-ckp]", root).forEach(b => b.onclick = () => {
+    let feito = []; try { feito = JSON.parse(ls(chave) || "[]"); } catch (e) {}
+    const i = Number(b.dataset.ckp); feito = feito.includes(i) ? feito.filter(x => x !== i) : [...feito, i];
+    lsSet(chave, JSON.stringify(feito)); vibrar(6);
+    const total = CHECK_PAPEIS[papel].reduce((s, g) => s + g[1].length, 0); if (feito.length === total) confete();
+    render();
+  });
+  const z = $("#ckZera", root); if (z) z.onclick = () => { lsSet(chave, null); render(); };
+}
+
+/* ---------- Tempo litúrgico: a roda do ano ---------- */
+const TEMPOS_ANO = [
+  ["Advento", "roxo", 4, "Quatro domingos de espera e preparação para o Natal. No 3º domingo (Gaudete) pode-se usar rosa."],
+  ["Natal", "branco", 3, "Do Natal ao Batismo do Senhor: Sagrada Família, Santa Maria Mãe de Deus e Epifania."],
+  ["Tempo Comum", "verde", 7, "Primeira parte: Jesus começa a pregar e a chamar os discípulos."],
+  ["Quaresma", "roxo", 6, "Da Quarta-feira de Cinzas à Semana Santa: conversão, oração, jejum e caridade. No 4º domingo (Laetare) pode-se usar rosa."],
+  ["Tríduo Pascal", "vermelho", 1, "Quinta-feira Santa (branco), Sexta-feira da Paixão (vermelho) e Vigília Pascal (branco): o centro de todo o ano."],
+  ["Páscoa", "branco", 7, "Cinquenta dias de alegria pela Ressurreição, com a Ascensão, até Pentecostes (vermelho)."],
+  ["Tempo Comum", "verde", 26, "Segunda parte: revivemos tudo o que Jesus disse e fez, até Cristo Rei."]
+];
+const HEX_COR = { roxo: "#6b3fa0", branco: "#e8dcb4", verde: "#2f7d4f", vermelho: "#b3261e" };
+function vTempos() {
+  const L = Liturgia.dia(hoje()), total = TEMPOS_ANO.reduce((s, t) => s + t[2], 0);
+  let ac = 0;
+  const fatias = TEMPOS_ANO.map(t => { const a = ac / total * 360; ac += t[2]; return `${HEX_COR[t[1]]} ${a}deg ${ac / total * 360}deg`; }).join(",");
+  const atual = L.tempo === "Tempo do Natal" ? "Natal" : L.tempo === "Tempo Pascal" ? "Páscoa" : L.tempo === "Semana Santa" ? "Quaresma" : L.tempo;
+  return `<section class="cartao" style="display:flex;flex-direction:column;align-items:center;gap:12px">
+      <span class="rotulo">O ano litúrgico</span>
+      <div class="roda" style="background:conic-gradient(${fatias})"><div class="roda-centro"><b>${esc(L.tempo)}</b><span>hoje · ${esc(L.corNome)}</span></div></div>
+      <p class="nota" style="text-align:center">O ano da Igreja começa no 1º Domingo do Advento. Ele tem dois grandes ciclos, o do <b>Natal</b> e o da <b>Páscoa</b>, e o <b>Tempo Comum</b> entre eles. No centro de tudo está o Mistério Pascal de Jesus, que celebramos em cada Eucaristia.</p></section>
+    <section class="cartao" style="padding-block:4px">${TEMPOS_ANO.map(([n, c, , d]) => `<div class="verbete" style="flex-direction:row;gap:12px;align-items:flex-start"><span class="pinta ${c === "branco" ? "branco" : ""}" style="--lit:${HEX_COR[c]};width:22px;height:22px;margin-top:2px"></span><span><b>${esc(n)}${n === atual ? ' <span class="pilula voce">Agora</span>' : ""}</b><br><span class="meta">${esc(d)}</span></span></div>`).join("")}</section>`;
+}
+
+/* ---------- Orações organizadas ---------- */
+const GRUPOS_ORACOES = [
+  ["Orações básicas", ["Pai-Nosso", "Ave-Maria", "Glória ao Pai", "Santo Anjo"]],
+  ["No serviço do altar", ["Antes de servir", "Depois de servir"]],
+  ["Nosso padroeiro", ["A São Tarcísio"]]
+];
+function vOracoes2() {
+  const por = Object.fromEntries(ORACOES);
+  return GRUPOS_ORACOES.map(([g, nomes]) => `<section class="cartao" style="padding-block:4px"><div class="verbete"><span class="rotulo">${esc(g)}</span></div>${nomes.map(n => `<details class="verbete oracao"><summary><b>${esc(n)}</b></summary><p style="font-family:var(--f-verso);font-size:18px;line-height:1.45;margin-top:6px">${esc(por[n])}</p></details>`).join("")}</section>`).join("")
+    + `<section class="cartao"><span class="rotulo">Pequenas orações para o dia</span><div class="chips" style="margin-top:10px">${JACULATORIAS.map(j => `<span class="pilula voce" style="font-size:13px;padding:6px 12px">${esc(j)}</span>`).join("")}</div></section>`;
 }
