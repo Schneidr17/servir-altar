@@ -1981,26 +1981,29 @@ VISTAS.privacidade = () => `<div class="vista">
     <p><b>Quem cuida dos dados:</b> a coordenação dos Acólitos e Coroinhas São Tarcísio, da Paróquia Nossa Senhora da Conceição (Sabará-MG).</p>
     <p><b>O que guardamos:</b> nome, data de nascimento, telefone, comunidade, nome e telefone do responsável, escalas, presença nas missas e reuniões, contribuições ao caixa do grupo e o e-mail da conta.</p>
     <p><b>Para quê:</b> só para organizar as escalas, a formação e o caixa do grupo. Não vendemos nem passamos os dados para ninguém, e o app não tem propaganda.</p>
-    <p><b>Quem vê:</b> os dados pessoais (telefone, responsável, endereço, contribuições) só a coordenação vê. Os outros servidores aprovados veem as escalas, os avisos, as fotos e a agenda.</p>
+    <p><b>Quem vê:</b> telefone, responsável, endereço e data de nascimento só a coordenação vê. Os servidores aprovados pela coordenação têm acesso às escalas com os nomes e as presenças, aos meses pagos do caixa, aos avisos, às fotos e à agenda.</p>
     <p><b>Menores de idade:</b> a inscrição de quem tem menos de 18 anos deve ser feita com o conhecimento do responsável, cujo nome e telefone ficam na ficha.</p>
-    <p><b>Onde ficam:</b> no Google Firebase (servidores do Google, em São Paulo), protegidos por senha e por regras de acesso.</p>
-    <p><b>Cookies:</b> o app não usa cookies de propaganda nem de rastreamento e não tem estatísticas de uso. Ele guarda neste celular apenas o login e as suas preferências (nome escolhido, foto do perfil, checklist do dia).</p>
-    <p><b>Seus direitos (LGPD):</b> você pode pedir para ver, corrigir ou apagar seus dados. Para apagar a conta, use Ajustes → Excluir minha conta; para o resto, fale com a coordenação.</p>
+    <p><b>Onde ficam:</b> no Google Firebase. O banco de dados fica em São Paulo; o e-mail e a senha das contas ficam no serviço de login do Google, que pode usar servidores fora do Brasil. O acesso é protegido por senha e por regras.</p>
+    <p><b>Cookies:</b> o app não usa cookies de propaganda nem de rastreamento e não tem estatísticas de uso. Ele guarda neste celular apenas o login e as suas preferências (nome escolhido, foto do perfil, checklist do dia) e uma cópia dos dados que você pode ver, para abrir sem internet.</p>
+    <p><b>Outros serviços:</b> as letras do app vêm do Google Fonts e as fotos dos objetos vêm do Wikimedia Commons. Ao carregar, esses sites recebem o endereço de internet do celular, como em qualquer página.</p>
+    <p><b>Seus direitos (LGPD):</b> você pode pedir para ver, corrigir ou apagar seus dados. Ajustes → Excluir minha conta apaga o login e a ficha de inscrição. O cadastro no grupo, as escalas e as presenças ficam com a coordenação: peça a ela para apagar.</p>
     <p class="nota">Atualizado em dezembro de 2026.</p>
   </section></div>`;
 async function excluirMinhaConta() {
   const u = Fb.auth() && Fb.auth().currentUser; if (!u) return;
   if (S.coord) { toast("A conta da coordenação não pode ser excluída por aqui. Passe a coordenação para outra pessoa antes."); return; }
-  if (!confirm("Excluir sua conta para sempre? Sua conta e sua ficha de inscrição serão apagadas e não dá para desfazer. As escalas e presenças já registradas continuam com a coordenação.")) return;
+  if (!confirm("Excluir sua conta para sempre? Sua conta e sua ficha de inscrição serão apagadas e não dá para desfazer. O cadastro no grupo, as escalas e as presenças continuam com a coordenação.")) return;
+  // O Firebase só apaga contas com login recente: confere antes, para não apagar a ficha e deixar a conta
+  if (Date.now() - new Date(u.metadata.lastSignInTime).getTime() > 4 * 60000) { toast("Por segurança, saia, entre de novo na conta e toque em Excluir outra vez."); return; }
   try {
-    const db = firebase.firestore();
-    await db.collection("fichas").doc(u.uid).delete().catch(() => {});
-    await db.collection("usuarios").doc(u.uid).delete().catch(() => {});
+    const db = Fb.db();
+    await db.collection("fichas").doc(u.uid).delete();
+    Fb.desligar(); // senão o app recria o registro da conta assim que ele é apagado
+    await db.collection("usuarios").doc(u.uid).delete();
     await u.delete();
     ["minha_foto", "papel_check"].forEach(k => lsSet(k, null));
     toast("Sua conta foi excluída.");
   } catch (e) {
-    if (e && e.code === "auth/requires-recent-login") { toast("Por segurança, saia e entre de novo na conta e tente outra vez."); return; }
-    toast("Não deu para excluir agora. Tente de novo.");
+    toast(e && e.code === "permission-denied" ? "Ainda não dá para excluir por aqui. Peça à coordenação." : "Não deu para terminar a exclusão. Fale com a coordenação.");
   }
 }
