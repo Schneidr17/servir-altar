@@ -4,6 +4,12 @@ App dos **Acólitos e Coroinhas São Tarcísio**, da Paróquia Nossa Senhora da 
 
 Abra em **https://schneidr17.github.io/servir-altar/** e instale no celular (menu do navegador → *Instalar app* / no iPhone: *Compartilhar → Adicionar à Tela de Início*).
 
+## Duas versões
+- **Final:** https://schneidr17.github.io/servir-altar/ (arquivos na raiz).
+- **Teste:** https://schneidr17.github.io/servir-altar/teste/ (pasta `teste/`), sem login e só com nomes inventados.
+
+Toda mudança entra primeiro em `teste/`. Depois de aprovada, `python ferramentas/mandar_para_final.py` copia para a versão final. A cada mudança, aumente o número do `CACHE` em `teste/sw.js`.
+
 ## O que tem
 - Escala das missas em lista ou calendário, com a cor litúrgica de cada celebração
 - Sugestão de quem chamar para cada vaga, pela disponibilidade de cada servidor

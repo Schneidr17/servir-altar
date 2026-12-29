@@ -37,7 +37,12 @@ service cloud.firestore {
 
     // O que todos os aprovados veem
     match /escala/{id} { allow read: if aprovado(); allow write: if coord(); }
-    match /situacao/{id} { allow read: if aprovado(); allow write: if coord(); }
+    // só nome e nível: o banco recusa qualquer dado de pagamento aqui
+    match /situacao/{id} {
+      allow read: if aprovado();
+      allow create, update: if coord() && !('meses' in request.resource.data);
+      allow delete: if coord();
+    }
     match /config/{id} { allow read: if aprovado(); allow write: if coord(); }
     match /avisos/{id} { allow read: if aprovado(); allow write: if coord(); }
     match /eventos/{id} { allow read: if aprovado(); allow write: if coord(); }
