@@ -48,12 +48,17 @@ const Fb = (() => {
     };
   }
   return {
-    ativo: () => !!FIREBASE_CONFIG, preparar, loja, erroTexto,
+    ativo: () => !!FIREBASE_CONFIG && !TESTE, preparar, loja, erroTexto,
     auth: () => auth, db: () => db, usuario: () => usuario,
     entrar: (email, senha) => auth.signInWithEmailAndPassword(email, senha),
     criar: (email, senha) => auth.createUserWithEmailAndPassword(email, senha),
     recuperar: email => auth.sendPasswordResetEmail(email),
-    sair: () => auth.signOut(),
+    async sair() { try { await auth.signOut(); } catch (e) {} await this.limparAparelho(); },
+    // apaga a cópia dos dados guardada no aparelho, para a próxima pessoa que usar não encontrar nada
+    async limparAparelho() {
+      try { await db.terminate(); await db.clearPersistence(); } catch (e) {}
+      location.reload();
+    },
     // acompanha a conta (pendente, servidor, coordenação) para trocar de tela na hora da aprovação
     seguirUsuario(u, aoMudar) {
       if (desligaUsuario) desligaUsuario();
@@ -224,7 +229,7 @@ function verFichaCoord(f) {
           { op: "set", col: "usuarios", id: f.id, doc: { email: f.email || "", papel, nome: f.nome, membroId: id, criado: hoje() } },
           { op: "set", col: "fichas", id: f.id, doc: { ...semId(f), status: "aprovada", aprovadaEm: hoje(), membroId: id } }
         ]);
-        await atualizarSituacao(id, {}, membro);
+        await atualizarSituacao(id, membro);
         fecharFolha(); confete(); toast(`${primeiroNome(f.nome)} liberado no app.`);
       } catch (e) { ap.disabled = false; toast("Não foi possível aprovar. Tente de novo."); }
     };
@@ -243,7 +248,7 @@ function importarDados() {
         const st = JSON.parse(await arq.text()), ops = [];
         for (const [col, docs] of Object.entries(st.cols || {})) {
           if (["fotos", "fotos_full"].includes(col)) continue;
-          for (const [id, d] of Object.entries(docs)) { if (!d || d._del) continue; const { _t, ...doc } = d; ops.push({ op: "set", col, id, doc }); }
+          for (const [id, d] of Object.entries(docs)) { if (!d || d._del) continue; const { _t, ...doc } = d; if (col === "situacao") delete doc.meses; ops.push({ op: "set", col, id, doc }); }
         }
         msg.textContent = `Importando ${ops.length} registros…`;
         await S.loja.lote(ops);

@@ -66,7 +66,11 @@ const VERSOS = [
 ];
 
 /* ---------- Constantes ---------- */
-const VERSAO = "11 de dezembro de 2026 (2)";
+const VERSAO = "29 de dezembro de 2026" + (TESTE ? " (teste)" : "");
+// Contribuição do grupo. A coordenação pode trocar a chave em Ajustes → Chave Pix.
+const VALOR_MINIMO = 6;
+const PIX_PADRAO = { tipo: "E-mail", chave: "acolitosecoroinhas@outlook.com", nome: "Acolitos e Coroinhas", cidade: "Sabará" };
+const chaveDoGrupo = () => S.config.pix && S.config.pix.chave ? S.config.pix : PIX_PADRAO;
 const FUNCOES = ["Cerimoniário", "Credência"];
 // Missas mais solenes: dois cerimoniários, turíbulo, naveta, credência, sineteiro e acólito
 const FUNCOES_SOLENE = ["Cerimoniário 1", "Cerimoniário 2", "Turíbulo", "Naveta", "Credência", "Sineteiro", "Acólito"];
@@ -136,16 +140,16 @@ function versoDoDia(off = 0) { const d = new Date(); d.setDate(d.getDate() + off
 const S = {
   tab: "inicio", modo: "exemplo", loja: null, coord: false, admin: false, previa: false, pronto: false, animar: true,
   dl: null, assets: null, sync: null,
-  escala: [], membros: [], contrib: {}, situacao: [], avisos: [], fotos: [], videos: [], reunioes: [], eventos: [], fichas: [], tela: null, config: { valorMensal: 5 }, grupo: null, trocaPendente: null,
+  escala: [], membros: [], contrib: {}, situacao: [], avisos: [], fotos: [], videos: [], reunioes: [], eventos: [], fichas: [], tela: null, config: { valorMensal: VALOR_MINIMO }, grupo: null, trocaPendente: null,
   eu: "", local: "todos", vistaEscala: "lista", filtro: "proximas", mesCal: hoje().slice(0, 7), diaSel: hoje(),
   busca: "", filtroTipo: "Todos", mes: hoje().slice(0, 7), filtroCaixa: "todos", versoOff: 0, pixOpcao: null
 };
-const ls = k => { try { return localStorage.getItem("sa_" + k); } catch (e) { return null; } };
-const lsSet = (k, v) => { try { v == null ? localStorage.removeItem("sa_" + k) : localStorage.setItem("sa_" + k, v); } catch (e) {} };
+const ls = k => { try { return localStorage.getItem(PREFIXO + "sa_" + k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(PREFIXO + "sa_" + k) : localStorage.setItem(PREFIXO + "sa_" + k, v); } catch (e) {} };
 const chaveEu = () => "eu_" + S.modo;
 const exemplo = () => S.modo === "exemplo";
 const inicioEscala = () => S.config.inicioEscala || INICIO_PADRAO;
-const valorMensal = () => Number(S.config.valorMensal) || 0;
+const valorMensal = () => Math.max(VALOR_MINIMO, Number(S.config.valorMensal) || 0);
 
 /* ---------- Ícones ---------- */
 const svg = (p, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${p}</svg>`;
@@ -529,20 +533,13 @@ function cartaoPendencias() {
   if (ativos.length && pend.length) itens.push(["ouro", IC.moeda, `${pend.length} contribuições em aberto em ${MESES_L[Number(mes.slice(5)) - 1]}`, `${brl(pend.reduce((s, m) => s + (S.contrib[mes + "_" + m.id] ? Number(S.contrib[mes + "_" + m.id].valor) : valorMensal()), 0))} a receber`, "caixa|filtroCaixa=pendentes|mes=" + mes]);
   const anivHoje = ativos.filter(m => m.nascimento && m.nascimento.slice(5) === h.slice(5));
   anivHoje.forEach(m => itens.push(["azul", IC.presente, `Hoje é aniversário de ${primeiroNome(m.nome)}!`, `${m.nome} faz ${idade(m.nascimento)} anos. Toque para mandar os parabéns.`, "membro|" + m.id]));
-  if (!(S.config.pix && S.config.pix.chave)) itens.push(["azul", IC.chave, "Cadastre a chave Pix", "Para todos contribuírem pelo app.", "pix"]);
+
   if (S.modo === "nuvem" && !(S.grupo && S.grupo.codigo)) itens.push(["azul", IC.chave, "Crie o código do grupo", "Os servidores usam o código para ver a escala.", "ajustes"]);
   if (!itens.length) return `<section class="faixa">${IC.check}<div><b>Tudo em ordem.</b> As missas dos próximos 7 dias estão completas e as contribuições do mês estão em dia.</div></section>`;
   return `<section class="cartao" aria-label="Pendências da coordenação"><span class="rotulo">Para a coordenação</span><div class="pend-lista">${itens.map(([cl, ic, t, s, alvo]) => `<button type="button" class="pend-item" data-pend="${esc(alvo)}"><span class="ic ${cl}">${ic}</span><span class="txt"><b>${esc(t)}</b><span class="meta">${esc(s)}</span></span>${IC.seta.replace("<svg", '<svg class="seta-d"')}</button>`).join("")}</div></section>`;
 }
 function cartaoQuemSou() {
-  return `<section class="faixa ouro">${IC.pessoa}<div><b>Quem é você?</b> Escolha seu nome para ver quando você serve e como está sua contribuição.<div class="acoes"><button class="btn sm ouro" type="button" id="escolherEu">Escolher meu nome</button></div></div></section>`;
-}
-function cartaoMinhaContrib() {
-  const sit = minhaSituacao(); if (!sit) return "";
-  const mesAtual = sit.atual;
-  return `<section class="cartao" aria-label="Minha contribuição"><div class="cab"><span class="rotulo">Minha contribuição · ${sit.y}</span><button class="btn leve sm" type="button" data-ir="contribuir">Ver tudo</button></div>
-    <div class="meses" style="margin-top:10px">${sit.meses.map(x => `<span class="mes ${x.pago ? "pago" : x.i <= mesAtual.i ? "aberto" : "futuro"}" title="${MESES_L[x.i]}: ${x.pago ? "pago" : "em aberto"}">${MESES[x.i].slice(0, 1)}</span>`).join("")}</div>
-    <p class="meta" style="margin-top:10px">${mesAtual.pago ? `<b style="color:var(--ok)">${cap(MESES_L[mesAtual.i])}: pago ✓</b>` : `<b style="color:var(--aviso)">${cap(MESES_L[mesAtual.i])}: falta ${brl(mesAtual.valor)}</b>`} · ${sit.falta ? `falta ${brl(sit.falta)} no ano` : "ano quitado 🙏"}</p></section>`;
+  return `<section class="faixa ouro">${IC.pessoa}<div><b>Quem é você?</b> Escolha seu nome para ver quando você serve.<div class="acoes"><button class="btn sm ouro" type="button" id="escolherEu">Escolher meu nome</button></div></div></section>`;
 }
 function cartaoAniversarios() {
   const mes = new Date().getMonth() + 1, h = hoje();
@@ -583,7 +580,6 @@ VISTAS.inicio = () => {
     </section>
     ${cartaoEventos()}
     ${santinho()}
-    ${!S.admin ? cartaoMinhaContrib() : ""}
     ${faixaInstalar()}
     ${S.admin ? cartaoAniversarios() : ""}</div>`;
 };
@@ -843,7 +839,7 @@ function escolherEu() {
   const nomes = nomesConhecidos();
   const linha = n => `<button type="button" class="opcao" data-nome="${esc(n)}" aria-pressed="${norm(n) === norm(S.eu)}"><span class="avatar">${esc(iniciais(n))}</span><span class="txt"><span class="nm">${esc(n)}</span></span></button>`;
   abrirFolha("Quem é você?", `<div class="form">
-    <p class="meta">Escolha seu nome. Ele fica salvo só neste aparelho e serve para mostrar suas escalas e sua contribuição.</p>
+    <p class="meta">Escolha seu nome. Ele fica salvo só neste aparelho e serve para mostrar suas escalas.</p>
     <div class="busca">${IC.busca}<input type="search" id="buscaEu" placeholder="Digite seu nome" autocomplete="off"></div>
     <div id="nomesEu" class="lista" style="gap:2px">${nomes.map(linha).join("") || '<p class="nota">Ainda não há nomes na escala.</p>'}</div>
     ${S.eu ? '<button class="btn leve" type="button" id="limpaEu">Não quero escolher agora</button>' : ""}
@@ -1290,7 +1286,7 @@ function formMembro(m) {
       }
       const antigo = m ? semId(m) : {}; // mantém campos antigos que não estão mais no formulário
       const id = m ? m.id : S.loja.novoId();
-      if (await gravar("membros", id, { ...antigo, ...doc })) { await atualizarSituacao(id, {}, doc); fecharFolha(); vibrar(12); toast(m ? "Cadastro atualizado." : "Membro cadastrado."); }
+      if (await gravar("membros", id, { ...antigo, ...doc })) { await atualizarSituacao(id, doc); fecharFolha(); vibrar(12); toast(m ? "Cadastro atualizado." : "Membro cadastrado."); }
     };
   });
 }
@@ -1301,10 +1297,11 @@ async function exportarCSV() {
   baixar("membros-acolitos-coroinhas.csv", csv, "text/csv;charset=utf-8");
 }
 
-// O resumo público guarda o nível de cada um, para o "Meu caminho" do servidor
+// O resumo público guarda só o nome e o nível de cada um, para o "Meu caminho" do servidor. Pagamento nunca entra aqui.
+const resumoPublico = m => ({ nome: m.nome, ativo: m.ativo !== false, tipo: m.tipo || "Coroinha" });
 async function acertarTipos() {
   if (!podeEditar()) return;
-  const ops = S.membros.map(m => { const s = S.situacao.find(x => x.id === m.id); return s && s.tipo !== (m.tipo || "Coroinha") ? { op: "set", col: "situacao", id: m.id, doc: { ...semId(s), tipo: m.tipo || "Coroinha" } } : null; }).filter(Boolean);
+  const ops = S.membros.map(m => { const s = S.situacao.find(x => x.id === m.id); return s && (s.meses || s.tipo !== (m.tipo || "Coroinha")) ? { op: "set", col: "situacao", id: m.id, doc: resumoPublico(m) } : null; }).filter(Boolean);
   if (ops.length) { try { await S.loja.lote(ops); } catch (e) {} }
 }
 
@@ -1389,24 +1386,20 @@ function chamadaReuniao(r) {
 }
 
 /* ---------- CAIXA (contribuições) ---------- */
-async function atualizarSituacao(id, override = {}, membro) {
+async function atualizarSituacao(id, membro) {
   const m = membro || membroPorId(id); if (!m) return;
-  const meses = {};
-  for (const c of Object.values({ ...S.contrib, ...override })) if (c && c.membroId === id && c.mes) meses[c.mes] = { pago: !!c.pago, valor: Number(c.valor) || 0 };
-  try { await S.loja.set("situacao", id, { nome: m.nome, ativo: m.ativo !== false, tipo: m.tipo || "Coroinha", meses }); } catch (e) {}
+  try { await S.loja.set("situacao", id, resumoPublico(m)); } catch (e) {}
 }
 async function marcarMes(id, mes, pago, extra = {}) {
   const k = mes + "_" + id, antes = S.contrib[k] ? { ...S.contrib[k] } : null;
   const atual = antes || { membroId: id, mes, valor: valorMensal(), pago: false };
   const novo = { ...semId(atual), ...extra, pago, pagoEm: pago ? (extra.pagoEm || hoje()) : "" };
   if (!(await gravar("contribuicoes", k, novo))) return;
-  await atualizarSituacao(id, { [k]: novo });
   vibrar(pago ? 14 : 6);
   const m = membroPorId(id), ano = anoDoMembro(id, mes.slice(0, 4));
   const pagosDepois = ano.pagos + (pago && !(antes && antes.pago) ? 1 : 0) - (!pago && antes && antes.pago ? 1 : 0);
   toast(`${primeiroNome(m ? m.nome : "")}: ${MESES_L[Number(mes.slice(5)) - 1]} ${pago ? "pago" : "em aberto"}.`, { rotulo: "Desfazer", fn: async () => {
     if (antes) await gravar("contribuicoes", k, semId(antes)); else await apagar("contribuicoes", k);
-    await atualizarSituacao(id, { [k]: antes || { membroId: id, mes, pago: false, valor: valorMensal() } });
   } });
   if (pago && pagosDepois === 12) setTimeout(confete, 200);
 }
@@ -1422,7 +1415,7 @@ VISTAS.caixa = () => {
   const pct = arrec ? Math.round(pago / arrec * 100) : 0, C = 2 * Math.PI * 52;
   const mesAt = new Date().getMonth() + 1, anoAt = new Date().getFullYear();
   return `<div class="vista">
-    <div class="cab"><h2>Caixa</h2><div class="cab-acoes"><button class="btn sm" type="button" id="cfgPix">${IC.chave} ${S.config.pix && S.config.pix.chave ? "Pix" : "Configurar Pix"}</button></div></div>
+    <div class="cab"><h2>Caixa</h2><div class="cab-acoes"><button class="btn sm" type="button" id="cfgPix">${IC.chave} Pix</button></div></div>
     <div class="cab" style="align-items:center"><div class="seg" role="group" aria-label="Ano"><button type="button" data-ano="-1" aria-label="Ano anterior">‹</button><button type="button" aria-pressed="true">${y}</button><button type="button" data-ano="1" aria-label="Próximo ano">›</button></div>
       <label class="nota" style="display:flex;gap:8px;align-items:center;font-weight:600">Valor mensal R$ <input type="number" id="valPad" min="0" step="0.5" value="${val}" style="width:84px;min-height:36px"></label></div>
     <div class="chips rola" role="group" aria-label="Mês">${MESES.map((n, i) => { const k = `${y}-${String(i + 1).padStart(2, "0")}`, pagosMes = ativos.filter(m => S.contrib[k + "_" + m.id] && S.contrib[k + "_" + m.id].pago).length; return `<button class="chip" type="button" data-mesc="${k}" aria-pressed="${k === S.mes}">${n}${y === anoAt && i + 1 <= mesAt || y < anoAt ? ` <span class="n">${pagosMes}/${ativos.length}</span>` : ""}</button>`; }).join("")}</div>
@@ -1448,7 +1441,7 @@ LIGAR.caixa = root => {
   $$("[data-mesc]", root).forEach(b => b.onclick = () => { S.mes = b.dataset.mesc; render(); });
   $$("[data-ano]", root).forEach(b => b.onclick = () => { const y = Number(S.mes.slice(0, 4)) + Number(b.dataset.ano); S.mes = y + S.mes.slice(4); render(); });
   $$("[data-fc]", root).forEach(b => b.onclick = () => { S.filtroCaixa = b.dataset.fc; render(); });
-  $("#valPad", root).onchange = async e => { const v = Number(e.target.value) || 0; if (await gravar("config", "geral", { ...S.config, valorMensal: v })) toast("Valor mensal atualizado para " + brl(v) + "."); };
+  $("#valPad", root).onchange = async e => { const v = Math.max(VALOR_MINIMO, Number(e.target.value) || 0); e.target.value = v; if (await gravar("config", "geral", { ...S.config, valorMensal: v })) toast("Valor mensal atualizado para " + brl(v) + "."); };
   $$("[data-pg]", root).forEach(b => b.onclick = () => { const k = S.mes + "_" + b.dataset.pg; b.classList.add("pulsa"); marcarMes(b.dataset.pg, S.mes, !(S.contrib[k] && S.contrib[k].pago)); });
   $$("[data-mt]", root).forEach(b => b.onclick = () => { const [id, mes] = b.dataset.mt.split("|"), k = mes + "_" + id; marcarMes(id, mes, !(S.contrib[k] && S.contrib[k].pago)); });
   $$("[data-anual]", root).forEach(b => b.onclick = () => pagamentoAnual(b.dataset.anual, S.mes.slice(0, 4)));
@@ -1462,7 +1455,7 @@ function valorDiferente(id) {
     body.querySelector("#fv").onsubmit = async ev => {
       ev.preventDefault();
       const novo = { ...(c ? semId(c) : { membroId: id, mes: S.mes, pago: false }), valor: Number(body.querySelector("#v_val").value) || 0 };
-      if (await gravar("contribuicoes", k, novo)) { await atualizarSituacao(id, { [k]: novo }); fecharFolha(); toast("Valor atualizado."); }
+      if (await gravar("contribuicoes", k, novo)) { fecharFolha(); toast("Valor atualizado."); }
     };
   });
 }
@@ -1484,8 +1477,8 @@ function pagamentoAnual(id, y) {
       const data = iso(body.querySelector("#a_data").value); if (!data) { toast("Data inválida. Use dia/mês/ano."); return; }
       const ok = body.querySelector("#a_ok"); ok.disabled = true; ok.textContent = "Registrando…";
       const extra = { pagoEm: data, forma: body.querySelector("#a_forma").value, obsPagamento: body.querySelector("#a_obs").value.trim(), anual: true, pago: true };
-      const feitos = {}, ops = abertos.map(x => { const d = { membroId: id, mes: x.k.slice(0, 7), valor: x.valor, ...extra }; feitos[x.k] = d; return { op: "set", col: "contribuicoes", id: x.k, doc: d }; });
-      if (await lote(ops)) { await atualizarSituacao(id, feitos); fecharFolha(); confete(); toast(`Ano de ${y} registrado: ${brl(total)} em ${br(data)}.`); }
+      const ops = abertos.map(x => { const d = { membroId: id, mes: x.k.slice(0, 7), valor: x.valor, ...extra }; return { op: "set", col: "contribuicoes", id: x.k, doc: d }; });
+      if (await lote(ops)) { fecharFolha(); confete(); toast(`Ano de ${y} registrado: ${brl(total)} em ${br(data)}.`); }
       else { ok.disabled = false; ok.textContent = "Tentar de novo"; }
     };
   });
@@ -1503,7 +1496,7 @@ function chavePix(p) {
   return k;
 }
 function codigoPix(valor) {
-  const p = S.config.pix || {}; if (!p.chave) return "";
+  const p = chaveDoGrupo();
   const conta = tlv("26", tlv("00", "br.gov.bcb.pix") + tlv("01", chavePix(p)));
   const corpo = tlv("00", "01") + conta + tlv("52", "0000") + tlv("53", "986") + (valor ? tlv("54", Number(valor).toFixed(2)) : "") + tlv("58", "BR") +
     tlv("59", semAcento(p.nome, 25) || "PAROQUIA") + tlv("60", semAcento(p.cidade, 15) || "SABARA") + tlv("62", tlv("05", "SAOTARCISIO")) + "6304";
@@ -1511,7 +1504,7 @@ function codigoPix(valor) {
 }
 function configurarPix() {
   if (!podeEditar()) return;
-  const p = S.config.pix || { tipo: "CPF/CNPJ", cidade: "Sabará" };
+  const p = chaveDoGrupo();
   abrirFolha("Chave Pix", `<form class="form" id="fp">
     <p class="meta">A chave aparece para todos em “Contribuir”, com o código Pix copia e cola já no valor certo.</p>
     <div class="dois"><label class="campo">Tipo de chave<select id="p_tipo">${["CPF/CNPJ", "Telefone", "E-mail", "Aleatória"].map(t => `<option ${t === p.tipo ? "selected" : ""}>${t}</option>`).join("")}</select></label>
@@ -1528,56 +1521,41 @@ function configurarPix() {
     };
   });
 }
-/* Situação pública de cada servidor: só os meses pagos e os valores. O servidor vê a do nome que escolheu. */
-function minhaSituacao() {
-  if (!S.eu) return null;
-  const s = S.situacao.find(x => norm(x.nome) === norm(S.eu) && x.ativo !== false); if (!s) return null;
-  const y = hoje().slice(0, 4), val = valorMensal();
-  const meses = Array.from({ length: 12 }, (_, i) => { const k = `${y}-${String(i + 1).padStart(2, "0")}`, c = (s.meses || {})[k]; return { i, pago: !!(c && c.pago), valor: c ? Number(c.valor) : val }; });
-  const falta = meses.filter(x => !x.pago).reduce((t, x) => t + x.valor, 0);
-  return { nome: s.nome, y, meses, atual: meses[new Date().getMonth()], falta, pagos: meses.filter(x => x.pago).length };
+/* O servidor vê só como contribuir. Quem pagou e quem falta fica só com a coordenação. */
+function opcoesPix() {
+  const val = valorMensal(), livre = Number(S.pixLivre) || 0;
+  return [["mes", "Um mês", val, "por mês"], ["ano", "Ano inteiro", val * 12, "o ano inteiro"], ["livre", "Outro valor", Math.max(VALOR_MINIMO, livre || val), "valor escolhido"]];
 }
-function opcoesPix(sit) {
-  const val = valorMensal();
-  if (!sit) return [["mes", "Um mês", val, "por mês"], ["ano", "Ano inteiro", val * 12, "o ano inteiro"]];
-  const o = []; if (!sit.atual.pago) o.push(["mes", "Este mês", sit.atual.valor, `de ${MESES_L[sit.atual.i]}`]);
-  if (sit.falta > 0 && (sit.falta !== sit.atual.valor || sit.atual.pago)) o.push(["ano", "Tudo que falta", sit.falta, `que falta de ${sit.y}`]);
-  return o;
-}
-const pixEscolhido = sit => { const o = opcoesPix(sit); return o.find(x => x[0] === S.pixOpcao) || o[0]; };
+const pixEscolhido = () => { const o = opcoesPix(); return o.find(x => x[0] === S.pixOpcao) || o[0]; };
 VISTAS.contribuir = () => {
-  const p = S.config.pix, sit = minhaSituacao(), esc0 = p && p.chave ? pixEscolhido(sit) : null, val = valorMensal();
-  const C = 2 * Math.PI * 52, pct = sit ? sit.pagos / 12 : 0;
-  const resumo = sit ? `<section class="cartao anel-box" aria-label="Minha contribuição">
-      <div class="anel"><svg viewBox="0 0 120 120"><circle class="base" cx="60" cy="60" r="52" fill="none" stroke-width="12"/><circle class="valor" cx="60" cy="60" r="52" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - pct)).toFixed(1)}"/></svg><div class="centro"><div><b>${sit.pagos}/12</b><small>meses</small></div></div></div>
-      <div class="contas"><span class="rotulo">${esc(sit.nome)} · ${sit.y}</span>
-        <div class="conta"><span>${cap(MESES_L[sit.atual.i])}</span><b style="color:${sit.atual.pago ? "var(--ok)" : "var(--aviso)"}">${sit.atual.pago ? "pago ✓" : "falta " + brl(sit.atual.valor)}</b></div>
-        <div class="conta"><span>Falta no ano</span><b>${sit.falta ? brl(sit.falta) : "nada 🙏"}</b></div></div></section>
-      <div class="meses">${sit.meses.map(x => `<span class="mes ${x.pago ? "pago" : x.i <= sit.atual.i ? "aberto" : "futuro"}" title="${MESES_L[x.i]}">${MESES[x.i].slice(0, 1)}</span>`).join("")}</div>
-      ${!sit.falta ? `<section class="faixa ouro">${IC.check}<div><b>Ano de ${sit.y} quitado. Obrigado!</b> Sua contribuição ajuda a cuidar das túnicas, das velas e dos encontros do grupo.</div></section>` : ""}`
-    : `<section class="faixa ouro">${IC.pessoa}<div>${S.eu ? `<b>${esc(S.eu)}</b> ainda não está na lista de contribuições. Fale com a coordenação.` : "<b>Escolha seu nome</b> para ver os meses que você já pagou e quanto falta."}<div class="acoes"><button class="btn sm ouro" type="button" id="escolherEu2">${S.eu ? "Trocar nome" : "Escolher meu nome"}</button></div></div></section>`;
-  const pix = esc0 ? `<section class="cartao pix" aria-label="Pagar com Pix"><div class="cab"><span class="rotulo">Pagar com Pix</span>${exemplo() ? '<span class="exemplo-tag">Exemplo · não pague</span>' : ""}</div>
-      <div class="chips">${opcoesPix(sit).map(o => `<button class="chip" type="button" data-pix="${o[0]}" aria-pressed="${o[0] === esc0[0]}">${o[1]} · ${brl(o[2])}</button>`).join("")}</div>
-      <div class="pix-caixa"><div id="qr" class="qr" aria-label="QR Code do Pix de ${brl(esc0[2])}"></div>
-        <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:8px"><div class="nota">Pix copia e cola · ${brl(esc0[2])} ${esc0[3]}</div><code class="codigo">${esc(codigoPix(esc0[2]))}</code>
-          <button class="btn primario bloco" type="button" id="copiaPix">${IC.copiar} Copiar código Pix</button>
-          <div class="nota">Chave (${esc(p.tipo)}): <b>${esc(p.chave)}</b> · ${esc(p.nome)}</div></div></div>
-      <p class="nota">Depois de pagar, mande o comprovante para a coordenação. Quando ela confirmar, o mês fica verde aqui.</p></section>`
-    : sit && !sit.falta ? "" : `<section class="vazio"><b>Pix ainda não cadastrado</b>A coordenação vai cadastrar a chave Pix em breve.</section>`;
+  const p = chaveDoGrupo(), esc0 = pixEscolhido(), val = valorMensal(), tel = S.config.telCoordenacao;
   return `<div class="vista">
     <div class="cab"><h2>Contribuir</h2></div>
-    <p class="meta">A contribuição é de <b>${brl(val)} por mês</b>, ou <b>${brl(val * 12)}</b> pagando o ano inteiro.</p>
-    ${resumo}${pix}</div>`;
+    <p class="meta">A contribuição é a partir de <b>${brl(val)} por mês</b>, ou <b>${brl(val * 12)}</b> pagando o ano inteiro. Quem puder, contribui com mais.</p>
+    <section class="cartao pix" aria-label="Pagar com Pix"><div class="cab"><span class="rotulo">Pagar com Pix</span>${exemplo() ? '<span class="exemplo-tag">Chave de verdade</span>' : ""}</div>
+      <div class="chips">${opcoesPix().map(o => `<button class="chip" type="button" data-pix="${o[0]}" aria-pressed="${o[0] === esc0[0]}">${o[1]}${o[0] === "livre" ? "" : " · " + brl(o[2])}</button>`).join("")}</div>
+      ${esc0[0] === "livre" ? `<label class="campo">Quanto você quer contribuir (R$)<input type="number" id="pixValor" min="${VALOR_MINIMO}" step="1" inputmode="decimal" value="${esc0[2]}"><span class="nota">O mínimo é ${brl(VALOR_MINIMO)}.</span></label>` : ""}
+      <div class="pix-caixa"><div id="qr" class="qr" aria-label="QR Code do Pix de ${brl(esc0[2])}"></div>
+        <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:8px"><div class="nota">Pix copia e cola · ${brl(esc0[2])} ${esc0[3]}</div><code class="codigo">${esc(codigoPix(esc0[2]))}</code>
+          <button class="btn primario bloco" type="button" id="copiaPix">${IC.copiar} Copiar código</button></div></div>
+      <div class="cab" style="align-items:center;gap:8px"><span class="nota" style="min-width:0;overflow-wrap:anywhere">Chave (${esc(p.tipo)}): <b>${esc(p.chave)}</b></span><button class="btn sm" type="button" id="copiaChave">Copiar chave</button></div>
+      <p class="nota">Antes de confirmar, confira no app do banco o nome de quem recebe.</p></section>
+    <section class="faixa">${IC.info}<div><b>Depois de pagar</b> Mande o comprovante para a coordenação. Só ela vê quem contribuiu.${tel ? `<div class="acoes"><a class="btn sm" href="${esc(linkWhats("Olá! Segue o comprovante da minha contribuição.", tel))}" target="_blank" rel="noopener">${IC.whats} Enviar comprovante</a></div>` : ""}</div></section></div>`;
 };
 LIGAR.contribuir = root => {
-  const q = $("#escolherEu2", root); if (q) q.onclick = escolherEu;
   $$("[data-pix]", root).forEach(b => b.onclick = () => { S.pixOpcao = b.dataset.pix; render(); });
-  const cp = $("#copiaPix", root); if (!cp) return;
-  const cod = codigoPix(pixEscolhido(minhaSituacao())[2]);
-  cp.onclick = async () => {
-    try { await navigator.clipboard.writeText(cod); vibrar(12); toast("Código Pix copiado. Abra o app do banco e escolha Pix copia e cola."); }
-    catch (e) { const r = document.createRange(); r.selectNodeContents($(".codigo", root)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Selecionei o código: copie e cole no app do banco."); }
+  const pv = $("#pixValor", root); if (pv) pv.onchange = () => {
+    const v = Number(String(pv.value).replace(",", ".")) || 0;
+    if (v < VALOR_MINIMO) toast("O mínimo é " + brl(VALOR_MINIMO) + ".");
+    S.pixLivre = Math.max(VALOR_MINIMO, Math.round(v * 100) / 100); render();
   };
+  const cod = codigoPix(pixEscolhido()[2]);
+  const copiar = async (txt, ok, seletor) => {
+    try { await navigator.clipboard.writeText(txt); vibrar(12); toast(ok); }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($(seletor, root)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Selecionei o texto: copie e cole no app do banco."); }
+  };
+  $("#copiaPix", root).onclick = () => copiar(cod, "Código Pix copiado. Abra o app do banco e escolha Pix copia e cola.", ".codigo");
+  $("#copiaChave", root).onclick = () => copiar(chavePix(chaveDoGrupo()), "Chave Pix copiada.", ".pix .nota b");
   const qr = $("#qr", root);
   if (qr && window.QRCode) { try { new QRCode(qr, { text: cod, width: 136, height: 136, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { qr.remove(); } } else if (qr) qr.remove();
 };
@@ -1618,15 +1596,17 @@ VISTAS.ajustes = () => {
       ${item(IC.info, "Privacidade", "Que dados o app guarda e por quê.", '<button class="btn sm" type="button" data-ir="privacidade">Ler</button>')}
       ${S.modo === "exemplo" && typeof Fb !== "undefined" && Fb.ativo() ? item(IC.pessoa, "Entrar com minha conta", "Use seu e-mail e senha para ver o grupo de verdade.", `<button class="btn sm primario" type="button" id="aConta">Entrar</button>`) : ""}
       ${S.modo === "firebase" ? "" : item(IC.nuvem, "Dados do app", esc(modoTxt) + (S.sync ? "<br>" + esc(textoStatus()) : ""), S.sync ? `<button class="btn sm" type="button" id="aSync">Atualizar</button>` : "")}
-      ${S.modo === "exemplo" && !(typeof Fb !== "undefined" && Fb.ativo()) ? item(IC.chave, "Tenho o código do grupo", "Para servidores e responsáveis verem a escala de verdade.", `<button class="btn sm primario" type="button" id="aGrupo">Entrar</button>`) + item(IC.chave, "Sou da coordenação", "Conecte ao GitHub para guardar os dados do grupo.", `<button class="btn sm" type="button" id="aNuvem">Conectar</button>`) + item(IC.gerar, "Recomeçar o exemplo", "Volta os dados fictícios ao início.", `<button class="btn sm" type="button" id="aReset">Recomeçar</button>`) : ""}
+      ${TESTE ? item(IC.gerar, "Recomeçar o teste", "Volta os nomes inventados ao início.", `<button class="btn sm" type="button" id="aReset">Recomeçar</button>`) : ""}
+      ${!TESTE && S.modo === "exemplo" && !(typeof Fb !== "undefined" && Fb.ativo()) ? item(IC.chave, "Tenho o código do grupo", "Para servidores e responsáveis verem a escala de verdade.", `<button class="btn sm primario" type="button" id="aGrupo">Entrar</button>`) + item(IC.chave, "Sou da coordenação", "Conecte ao GitHub para guardar os dados do grupo.", `<button class="btn sm" type="button" id="aNuvem">Conectar</button>`) + item(IC.gerar, "Recomeçar o exemplo", "Volta os dados fictícios ao início.", `<button class="btn sm" type="button" id="aReset">Recomeçar</button>`) : ""}
       ${S.modo === "nuvem" ? item(IC.chave, "Código do grupo", S.grupo && S.grupo.codigo ? "Os servidores usam este código para ver a escala." : "Crie o código para os servidores verem a escala.", `<button class="btn sm primario" type="button" id="aCodigo">${S.grupo && S.grupo.codigo ? "Ver código" : "Criar"}</button>`) : ""}
       ${S.modo === "grupo" ? item(IC.chave, "Código do grupo", "Toque para trocar, se a coordenação mandar um novo.", `<button class="btn sm" type="button" id="aGrupo">Trocar</button>`) : ""}
       ${S.modo === "nuvem" || S.modo === "grupo" ? item(IC.sair, "Sair deste aparelho", "Apaga os dados guardados aqui. Nada some do grupo.", `<button class="btn sm perigo" type="button" id="aSair">Sair</button>`) : ""}
     </section>
     ${S.coord ? `<section class="cartao grupo-ajustes" aria-label="Coordenação">
       ${item(IC.olho, "Ver como servidor", "Mostra o app como os acólitos, coroinhas e responsáveis veem.", `<button class="btn sm" type="button" id="aPrevia">${S.previa ? "Voltar" : "Ver"}</button>`)}
+      ${!TESTE && S.modo !== "claude" ? item(IC.gerar, "Versão de teste", "Veja as novidades antes de irem para o grupo. Usa nomes inventados.", `<a class="btn sm" href="./teste/">Abrir</a>`) : ""}
       ${item(IC.whats, "WhatsApp da coordenação", S.config.telCoordenacao ? esc(foneBonito(S.config.telCoordenacao)) + " · recebe os pedidos de troca." : "Para receber os pedidos de troca dos servidores.", `<button class="btn sm" type="button" id="aTel" ${S.previa ? "disabled" : ""}>${S.config.telCoordenacao ? "Mudar" : "Cadastrar"}</button>`)}
-      ${item(IC.chave, "Chave Pix", S.config.pix && S.config.pix.chave ? esc(S.config.pix.tipo + " · " + S.config.pix.chave) : "Ainda não cadastrada.", `<button class="btn sm" type="button" id="aPix" ${S.previa ? "disabled" : ""}>Editar</button>`)}
+      ${item(IC.chave, "Chave Pix", esc(chaveDoGrupo().tipo + " · " + chaveDoGrupo().chave), `<button class="btn sm" type="button" id="aPix" ${S.previa ? "disabled" : ""}>Editar</button>`)}
       ${item(IC.escala, "Início da escala", "As missas são geradas a partir de " + esc(br(inicioEscala())) + ".", `<button class="btn sm" type="button" id="aInicio" ${S.previa ? "disabled" : ""}>Mudar</button>`)}
       ${S.modo === "firebase" ? item(IC.nuvem, "Importar dados", "Traz os membros, a escala e o caixa de um arquivo .json.", `<button class="btn sm" type="button" id="aImportar" ${S.previa ? "disabled" : ""}>Importar</button>`) : ""}
       ${S.modo !== "grupo" ? item(IC.baixar, "Cópia de segurança", "Baixa todos os dados num arquivo, para guardar.", `<button class="btn sm" type="button" id="aBackup" ${S.previa ? "disabled" : ""}>Baixar</button>`) : ""}
@@ -1673,7 +1653,7 @@ function mudarInicio() {
 }
 function entrarComCodigo() {
   abrirFolha("Código do grupo", `<form class="form" id="fc">
-    <p class="meta">A coordenação manda o código no grupo do WhatsApp. Ele abre a escala e a situação das contribuições. Os dados pessoais ficam só com a coordenação.</p>
+    <p class="meta">A coordenação manda o código no grupo do WhatsApp. Ele abre a escala. Os dados pessoais ficam só com a coordenação.</p>
     <label class="campo">Código<input type="text" id="c_cod" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase"></label>
     <button class="btn primario" type="submit" id="c_ok">Entrar</button><p class="nota" id="c_msg"></p></form>`, c => {
     c.querySelector("#fc").onsubmit = async ev => {
@@ -1706,7 +1686,7 @@ function conectarCoordenacao() {
       try {
         const { cfg, remoto } = await Dados.conectarNuvem(tok);
         Dados.gravar("sa_nuvem", cfg);
-        if (remoto) Dados.gravar("sa_dados_nuvem", remoto); else Dados.gravar("sa_dados_nuvem", { v: 1, t: Date.now(), cols: { config: { geral: { valorMensal: 5, inicioEscala: INICIO_PADRAO, _t: Date.now() } } } });
+        if (remoto) Dados.gravar("sa_dados_nuvem", remoto); else Dados.gravar("sa_dados_nuvem", { v: 1, t: Date.now(), cols: { config: { geral: { valorMensal: VALOR_MINIMO, inicioEscala: INICIO_PADRAO, _t: Date.now() } } } });
         lsSet("modo", "nuvem"); fecharFolha();
         toast(remoto ? "Conectado. Os dados do grupo foram carregados." : "Conectado. O app começou vazio para o grupo.");
         await iniciarLoja();
@@ -1717,7 +1697,7 @@ function conectarCoordenacao() {
 function folhaCodigo() {
   const cod = S.grupo && S.grupo.codigo;
   if (!cod) {
-    abrirFolha("Código do grupo", `<div class="form"><p class="meta">O código deixa os servidores verem a escala, a situação das contribuições e o Pix. Os cadastros e telefones continuam só com a coordenação. A escala vai criptografada: sem o código, ninguém consegue ler.</p><button class="btn primario" type="button" id="cria">Criar o código</button></div>`, c => {
+    abrirFolha("Código do grupo", `<div class="form"><p class="meta">O código deixa os servidores verem a escala e o Pix. Os cadastros e telefones continuam só com a coordenação. A escala vai criptografada: sem o código, ninguém consegue ler.</p><button class="btn primario" type="button" id="cria">Criar o código</button></div>`, c => {
       c.querySelector("#cria").onclick = async () => { if (await gravar("config", "grupo", { codigo: Dados.gerarCodigo(), criado: hoje() })) { fecharFolha(); setTimeout(folhaCodigo, 300); } };
     });
     return;
@@ -1815,18 +1795,17 @@ function semearExemplo() {
   };
   // Contribuições do ano
   ids.forEach((id, i) => {
-    const meses = {}, anual = i % 7 === 2;
+    const anual = i % 7 === 2;
     for (let mm = 1; mm <= 12; mm++) {
       const k = `${y}-${String(mm).padStart(2, "0")}`, pago = anual || (mm <= mesAt && rnd() < (mm === mesAt ? .55 : .82));
       if (pago || mm <= mesAt) {
         const pagoEm = pago ? `${k}-${String(1 + Math.floor(rnd() * 20)).padStart(2, "0")}` : "";
-        cols.contribuicoes[k + "_" + id] = { membroId: id, mes: k, valor: 5, pago, pagoEm: anual ? `${y}-01-15` : pagoEm, ...(pago ? { forma: anual ? "Pix" : pega(["Pix", "Pix", "Dinheiro"]) } : {}), ...(anual ? { anual: true } : {}), _t: t };
-        meses[k] = { pago, valor: 5 };
+        cols.contribuicoes[k + "_" + id] = { membroId: id, mes: k, valor: VALOR_MINIMO, pago, pagoEm: anual ? `${y}-01-15` : pagoEm, ...(pago ? { forma: anual ? "Pix" : pega(["Pix", "Pix", "Dinheiro"]) } : {}), ...(anual ? { anual: true } : {}), _t: t };
       }
     }
-    cols.situacao[id] = { nome: cols.membros[id].nome, ativo: cols.membros[id].ativo, meses, _t: t };
+    cols.situacao[id] = { nome: cols.membros[id].nome, ativo: cols.membros[id].ativo, tipo: cols.membros[id].tipo, _t: t };
   });
-  cols.config.geral = { valorMensal: 5, inicioEscala: h, exemplo: true, versao: 5, pix: { tipo: "Aleatória", chave: "00000000-0000-0000-0000-000000000000", nome: "Exemplo Paroquia", cidade: "Sabará" }, _t: t };
+  cols.config.geral = { valorMensal: VALOR_MINIMO, inicioEscala: h, exemplo: true, versao: 6, _t: t };
   return { v: 1, t, cols };
 }
 
@@ -1843,7 +1822,7 @@ function conectarListas() {
   ouvir("eventos", d => S.eventos = d);
   ouvir("videos", d => S.videos = d.sort((a, b) => (b.data || "").localeCompare(a.data || "")));
   ouvir("situacao", d => S.situacao = d);
-  ouvir("config", d => { const g = d.find(x => x.id === "geral"); S.config = { valorMensal: 5, ...(g ? semId(g) : {}) }; const gr = d.find(x => x.id === "grupo"); S.grupo = gr ? semId(gr) : null; });
+  ouvir("config", d => { const g = d.find(x => x.id === "geral"); S.config = { valorMensal: VALOR_MINIMO, ...(g ? semId(g) : {}) }; const gr = d.find(x => x.id === "grupo"); S.grupo = gr ? semId(gr) : null; });
   if (S.admin && S.modo === "firebase") ouvir("fichas", d => S.fichas = d);
   if (S.admin) { ouvir("reunioes", d => S.reunioes = d); ouvir("membros", d => { S.membros = d; clearTimeout(S._tipos); S._tipos = setTimeout(acertarTipos, 3000); }); ouvir("contribuicoes", d => { S.contrib = {}; d.forEach(c => S.contrib[c.id] = c); }); }
   else { S.membros = []; S.contrib = {}; }
@@ -1852,7 +1831,7 @@ function conectarListas() {
 async function iniciarLoja() {
   if (S.loja && S.loja.parar) S.loja.parar();
   S.pronto = false; S.sync = null; S.previa = false;
-  const modo = ls("modo") || "exemplo";
+  const modo = TESTE ? "exemplo" : ls("modo") || "exemplo";
   if (modo === "nuvem" && Dados.ler("sa_nuvem")) {
     S.modo = "nuvem"; S.coord = true;
     S.loja = Dados.lojaNuvem(Dados.ler("sa_nuvem"), st => { S.sync = st; atualizarTopo(); if (S.tab === "ajustes") agendarRender(); });
@@ -1865,7 +1844,7 @@ async function iniciarLoja() {
     S.modo = "exemplo"; S.coord = true;
     // o exemplo acompanha a data de hoje: depois de uma semana ele é refeito
     const velho = Dados.ler("sa_dados_exemplo"), semeado = velho && velho.cols && velho.cols.config && velho.cols.config.geral && velho.cols.config.geral.inicioEscala;
-    if (semeado && (semeado < addDays(hoje(), -7) || velho.cols.config.geral.versao !== 5)) Dados.gravar("sa_dados_exemplo", null);
+    if (semeado && (semeado < addDays(hoje(), -7) || velho.cols.config.geral.versao !== 6)) Dados.gravar("sa_dados_exemplo", null);
     S.loja = Dados.lojaLocal("sa_dados_exemplo", semearExemplo);
   }
   S.admin = S.coord;
@@ -1873,6 +1852,10 @@ async function iniciarLoja() {
   conectarListas(); S.animar = true; render();
 }
 async function iniciar() {
+  if (TESTE) {
+    document.title = "TESTE · Servir ao Altar";
+    const f = document.createElement("div"); f.className = "faixa-teste"; f.textContent = "Versão de teste · nomes inventados"; document.body.prepend(f);
+  }
   const h = (location.hash || "").slice(1); if (["inicio", "escala", "membros", "caixa", "contribuir", "ajustes", "aprender"].includes(h)) S.tab = h;
   if (h.startsWith("troca=")) { S.trocaPendente = decodeURIComponent(h.slice(6)); S.tab = "escala"; }
   S.local = ls("local") || "todos"; S.vistaEscala = ls("vista") || "lista";
@@ -1981,7 +1964,7 @@ VISTAS.privacidade = () => `<div class="vista">
     <p><b>Quem cuida dos dados:</b> a coordenação dos Acólitos e Coroinhas São Tarcísio, da Paróquia Nossa Senhora da Conceição (Sabará-MG).</p>
     <p><b>O que guardamos:</b> nome, data de nascimento, telefone, comunidade, nome e telefone do responsável, escalas, presença nas missas e reuniões, contribuições ao caixa do grupo e o e-mail da conta.</p>
     <p><b>Para quê:</b> só para organizar as escalas, a formação e o caixa do grupo. Não vendemos nem passamos os dados para ninguém, e o app não tem propaganda.</p>
-    <p><b>Quem vê:</b> telefone, responsável, endereço e data de nascimento só a coordenação vê. Os servidores aprovados pela coordenação têm acesso às escalas com os nomes e as presenças, aos meses pagos do caixa, aos avisos, às fotos e à agenda.</p>
+    <p><b>Quem vê:</b> telefone, responsável, endereço e data de nascimento só a coordenação vê. As contribuições (quem pagou, quanto e quando) também: nenhum servidor vê, nem as próprias. Os servidores aprovados pela coordenação têm acesso às escalas com os nomes e as presenças, ao nível de cada um (coroinha, acólito ou cerimoniário), aos avisos, às fotos e à agenda.</p>
     <p><b>Menores de idade:</b> a inscrição de quem tem menos de 18 anos deve ser feita com o conhecimento do responsável, cujo nome e telefone ficam na ficha.</p>
     <p><b>Onde ficam:</b> no Google Firebase. O banco de dados fica em São Paulo; o e-mail e a senha das contas ficam no serviço de login do Google, que pode usar servidores fora do Brasil. O acesso é protegido por senha e por regras.</p>
     <p><b>Cookies:</b> o app não usa cookies de propaganda nem de rastreamento e não tem estatísticas de uso. Ele guarda neste celular apenas o login e as suas preferências (nome escolhido, foto do perfil, checklist do dia) e uma cópia dos dados que você pode ver, para abrir sem internet.</p>
@@ -2003,6 +1986,7 @@ async function excluirMinhaConta() {
     await u.delete();
     ["minha_foto", "papel_check"].forEach(k => lsSet(k, null));
     toast("Sua conta foi excluída.");
+    setTimeout(Fb.limparAparelho, 2500);
   } catch (e) {
     toast(e && e.code === "permission-denied" ? "Ainda não dá para excluir por aqui. Peça à coordenação." : "Não deu para terminar a exclusão. Fale com a coordenação.");
   }

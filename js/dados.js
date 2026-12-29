@@ -4,9 +4,12 @@
      claude  – dentro do Claude (artifact): banco compartilhado do próprio Claude.
      exemplo – dados fictícios guardados só neste aparelho, para conhecer o app.
      nuvem   – coordenação: dados num repositório PRIVADO do GitHub (servir-altar-dados),
-               sincronizados entre aparelhos. A cada mudança, a parte pública (escala, situação
-               das contribuições e Pix) é publicada CRIPTOGRAFADA para os servidores.
+               sincronizados entre aparelhos. A cada mudança, a parte pública (escala, nomes
+               e chave Pix, nunca pagamentos) é publicada CRIPTOGRAFADA para os servidores.
      grupo   – servidores: leem a escala criptografada com o código do grupo. Só leitura. */
+// Versão de teste (pasta /teste/): nomes inventados, sem login e com a memória do aparelho separada do app de verdade
+const TESTE = /\/teste\//.test(location.pathname);
+const PREFIXO = TESTE ? "teste_" : "";
 const Dados = (() => {
   const GH = {
     api: "https://api.github.com",
@@ -17,8 +20,8 @@ const Dados = (() => {
   // Só para testes no computador (localhost): permite apontar para um GitHub simulado
   try { if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && localStorage.getItem("sa_teste_api")) GH.api = localStorage.getItem("sa_teste_api"); } catch (e) {}
 
-  const ler = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
-  const gravar = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  const ler = k => { try { return JSON.parse(localStorage.getItem(PREFIXO + k)); } catch (e) { return null; } };
+  const gravar = (k, v) => { try { v == null ? localStorage.removeItem(PREFIXO + k) : localStorage.setItem(PREFIXO + k, JSON.stringify(v)); return true; } catch (e) { return false; } };
   const novoId = () => { const a = crypto.getRandomValues(new Uint8Array(15)); return Array.from(a, x => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join("").slice(0, 20); };
   const b64 = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
   const unb64 = s => Uint8Array.from(atob(String(s).replace(/\s/g, "")), c => c.charCodeAt(0));
@@ -159,13 +162,13 @@ const Dados = (() => {
     throw { code: "foto", message: "Não foi possível abrir a foto." };
   }
 
-  // Parte que os servidores podem ver: escala (sem ligação com o cadastro), situação das contribuições e Pix
+  // Parte que os servidores podem ver: escala (sem ligação com o cadastro), nome e nível de cada um e a chave Pix
   function extrairPublico(st) {
     const cols = st.cols || {}, out = { v: 1, t: Date.now(), cols: { escala: {}, situacao: {}, config: {} } };
     for (const [id, e] of Object.entries(cols.escala || {})) if (e && !e._del)
       out.cols.escala[id] = { data: e.data, hora: e.hora, celebracao: e.celebracao, comunidade: e.comunidade, obs: e.obs || "",
         funcoes: (e.funcoes || []).map(f => ({ funcao: f.funcao, ...(f.nome ? { nome: f.nome } : {}) })) };
-    for (const [id, s] of Object.entries(cols.situacao || {})) if (s && !s._del && s.ativo !== false) out.cols.situacao[id] = { nome: s.nome, ativo: true, tipo: s.tipo || "Coroinha", meses: s.meses || {} };
+    for (const [id, s] of Object.entries(cols.situacao || {})) if (s && !s._del && s.ativo !== false) out.cols.situacao[id] = { nome: s.nome, ativo: true, tipo: s.tipo || "Coroinha" };
     out.cols.avisos = {}; out.cols.fotos = {}; out.cols.videos = {}; out.cols.eventos = {};
     for (const [id, v] of Object.entries(cols.eventos || {})) if (v && !v._del) out.cols.eventos[id] = { titulo: v.titulo, tipo: v.tipo || "", data: v.data, hora: v.hora || "", local: v.local || "", descricao: v.descricao || "" };
     for (const [id, v] of Object.entries(cols.videos || {})) if (v && !v._del) out.cols.videos[id] = { titulo: v.titulo, url: v.url, data: v.data };
